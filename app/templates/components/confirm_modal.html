@@ -1,0 +1,17 @@
+{% from "components/icons.html" import icon %}
+<div class="modal-root" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-panel" data-modal-panel>
+    <div class="flex items-start gap-4">
+      <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-danger/30 bg-danger/10 text-danger">{{ icon('alert', 'h-5 w-5') }}</div>
+      <div class="min-w-0">
+        <h2 id="confirm-title" class="text-h3">Are you sure?</h2>
+        <p id="confirm-text" class="mt-1 text-label text-muted"></p>
+      </div>
+    </div>
+    <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+      <button type="button" class="btn btn-danger" id="confirm-ok">Confirm</button>
+    </div>
+  </div>
+</div>

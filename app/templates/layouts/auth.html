@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block body %}
+<div class="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+  <aside class="relative hidden overflow-hidden border-r border-line bg-surface lg:block">
+    <div class="grid-bg absolute inset-0"></div>
+    <div class="relative flex h-full flex-col justify-between p-12">
+      <a href="{{ url_for('main.landing') }}" class="flex items-center gap-2.5"><img src="{{ asset('images/logo.svg') }}" alt="" class="h-8 w-8"><span class="text-label font-semibold">Adaptive Intelligence Infrastructure</span></a>
+      <div>
+        <p class="eyebrow" data-reveal>Escalation ladder</p>
+        <ol class="mt-6 space-y-3">
+          {% for t, name, desc in [(0, 'Deterministic tools', 'Calculator, units, dates, statistics, pandas queries'), (1, 'Classical ML', 'Isolation Forest, K-Means, regression, random forests'), (2, 'Small models', 'Prompt optimizer, TextRank, keyphrases'), (3, 'LLM', 'Only when confidence or capability requires it')] %}
+          <li class="card flex items-center gap-4 p-4" data-reveal style="margin-left: {{ t * 1.25 }}rem">
+            <span class="h-10 w-1 rounded-full bg-t{{ t }}"></span>
+            <div><p class="text-label font-medium">{{ name }}</p><p class="text-caption text-muted">{{ desc }}</p></div>
+            <span class="ml-auto font-mono text-caption text-subtle">T{{ t }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      <p class="max-w-sm text-caption text-subtle" data-reveal>"Use AI where AI is genuinely useful, and deterministic algorithms, classical ML or lightweight models wherever they solve the problem adequately." (Project proposal)</p>
+    </div>
+  </aside>
+  <main id="main" class="flex items-center justify-center px-4 py-12 sm:px-8">
+    <div class="w-full max-w-sm">
+      <a href="{{ url_for('main.landing') }}" class="mb-10 flex items-center gap-2.5 lg:hidden"><img src="{{ asset('images/logo.svg') }}" alt="" class="h-8 w-8"><span class="text-label font-semibold">AII</span></a>
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

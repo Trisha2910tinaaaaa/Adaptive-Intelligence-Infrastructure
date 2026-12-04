@@ -1,0 +1,114 @@
+{% extends "layouts/public.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}Architecture{% endblock %}
+{% block page_id %}architecture{% endblock %}
+{% block content %}
+<section class="relative overflow-hidden border-b border-line pt-32 pb-16">
+  <div class="grid-bg pointer-events-none absolute inset-0 -z-10"></div>
+  <div class="container-app max-w-4xl">
+    <p class="eyebrow" data-reveal>How it works</p>
+    <h1 class="mt-3 text-[2.5rem] font-semibold leading-tight tracking-tight sm:text-[3.25rem]" data-split>Architecture &amp; research mapping</h1>
+    <p class="mt-5 max-w-2xl text-muted" data-reveal>How the proposal, the PPT and the base paper map onto running code, and which parts are engineering decisions made for this implementation.</p>
+  </div>
+</section>
+
+<section class="py-16">
+  <div class="container-app grid gap-10 lg:grid-cols-[220px_1fr]">
+    <nav class="hidden lg:block" aria-label="On this page">
+      <ul class="sticky top-24 space-y-1 text-label">
+        {% for id, label in [('flow', 'End-to-end flow'), ('components', 'Components'), ('paper', 'Base paper mapping'), ('stack', 'Technology'), ('data', 'Data model'), ('honesty', 'Assumptions')] %}
+        <li><a href="#{{ id }}" class="block rounded-lg px-3 py-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-ink">{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+    <div class="min-w-0 space-y-20">
+      <article id="flow" data-reveal-scroll>
+        <h2 class="text-h2">End-to-end flow</h2>
+        <p class="mt-2 text-muted">This follows the flowchart in Section 6 of the proposal and the methodology slide of the PPT.</p>
+        <ol class="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {% for step, detail, file in [
+            ('User / application', 'Console, REST API or experiment runner', 'routes/tasks.py'),
+            ('Task analysis', 'Domain · intent · complexity', 'engine/analyzer.py'),
+            ('Universal Orchestrator', 'Decomposition into a dependency-aware DAG', 'engine/decomposer.py · dag.py'),
+            ('Intelligent Efficiency Router', 'Capability + confidence + cost + latency', 'engine/router.py'),
+            ('Execution', 'Parallel levels · retries · fallbacks · approvals', 'engine/executor.py'),
+            ('Universal Evaluator', 'Quality · reliability · robustness · safety · cost', 'engine/evaluator.py'),
+            ('Pass? → re-route', 'Low-quality terminal steps tried on stronger methods', 'services/pipeline.py'),
+            ('Final result + explanation', 'Decision log for every routing choice', 'models/task.py'),
+            ('Feedback store', 'Success rate per capability × intent', 'models/feedback.py')] %}
+          <li class="card p-4">
+            <p class="font-mono text-caption text-subtle">{{ '%02d'|format(loop.index) }}</p>
+            <p class="mt-1 text-label font-semibold">{{ step }}</p>
+            <p class="text-caption text-muted">{{ detail }}</p>
+            <p class="mt-2 font-mono text-[0.6875rem] text-primary">{{ file }}</p>
+          </li>
+          {% endfor %}
+        </ol>
+      </article>
+
+      <article id="components" data-reveal-scroll>
+        <h2 class="text-h2">The three components</h2>
+        <div class="mt-6 table-wrap">
+          <table class="data-table table-stack">
+            <thead><tr><th>Component</th><th>Main question</th><th>Implementation</th></tr></thead>
+            <tbody>
+              <tr><td data-label="Component" class="font-medium">Universal Orchestrator</td><td data-label="Question">How should the task be solved?</td><td data-label="Implementation" class="text-muted">Sentence/connector/list segmentation, context merging, anaphora-based dependencies, dataset-investigation plan (profile → anomalies ∥ drivers → explanation), NetworkX topological levels, thread-pool parallelism, human-approval pause/resume.</td></tr>
+              <tr><td data-label="Component" class="font-medium">Intelligent Efficiency Router</td><td data-label="Question">What is the cheapest capable method?</td><td data-label="Implementation" class="text-muted">Utility over match, Laplace-smoothed feedback history, normalised cost and latency and a tier penalty. Confidence-threshold escalation, retry/fallback, semantic cache (TF-IDF with exact-number guard). Policies: adaptive, fixed rules, always-LLM.</td></tr>
+              <tr><td data-label="Component" class="font-medium">Universal AI Evaluator</td><td data-label="Question">Did it actually work well?</td><td data-label="Implementation" class="text-muted">Per-step quality, repeat-run reliability, perturbation robustness, PII/injection/blocked-term safety, latency, CPU time, RSS growth, token cost, LLM-call counts; experiment summaries and PDF/CSV reports.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article id="paper" data-reveal-scroll>
+        <h2 class="text-h2">Base paper → implementation</h2>
+        <div class="mt-6 grid gap-4 md:grid-cols-2">
+          {% for title, text in [
+            ('Problem definition', 'P′ = f_θ(P) with |P′| < |P|, Sem(P′) ≈ Sem(P) and the imperative preserved. Implemented in engine/prompt_optimizer.py; outputs never get longer than the input.'),
+            ('Model', 'Flan-T5-base fine-tuned with teacher forcing and cross-entropy (10 epochs, batch 16, lr 1e-4). scripts/train_prompt_optimizer.py reproduces this configuration; set PROMPT_OPTIMIZER_MODEL to use the checkpoint.'),
+            ('Metrics', 'TRR (Eq. 2), cost savings (Eq. 3), ROUGE-L, BLEU and BERTScore F1 (optional package). Without it, TF-IDF cosine is used and is always labelled as such.'),
+            ('Algorithm 1', 'Response-level check: A = LLM(P), B = LLM(P′), S = sim(A, B), success if S > 0.85. Available in the Prompt Optimizer lab when an LLM is configured.'),
+            ('Two-stage pipeline', 'The SLM rewrites the prompt before every LLM call in the workflow (setting "Optimise prompts before LLM calls"), and token savings are recorded per step.'),
+            ('Batch evaluation', 'Upload a CSV with verbose / concise / domain columns to produce Table I/II-style summaries on your own data.')] %}
+          <div class="card card-pad"><h3 class="text-h3">{{ title }}</h3><p class="mt-1.5 text-label text-muted">{{ text }}</p></div>
+          {% endfor %}
+        </div>
+      </article>
+
+      <article id="stack" data-reveal-scroll>
+        <h2 class="text-h2">Technology</h2>
+        <p class="mt-2 text-muted">The PPT lists the stack as "to be finalized during implementation". The implementation follows the project brief: Flask + Jinja + Tailwind + GSAP/Lenis/Three.js, without React.</p>
+        <div class="mt-6 flex flex-wrap gap-2">
+          {% for t in ['Python 3.11', 'Flask', 'SQLAlchemy', 'SQLite (WAL)', 'NumPy', 'pandas', 'scikit-learn', 'NetworkX', 'ReportLab', 'Tailwind CSS', 'GSAP + ScrollTrigger', 'Lenis', 'Three.js', 'Chart.js', 'pytest', 'Transformers (optional)'] %}
+          <span class="badge badge-neutral">{{ t }}</span>
+          {% endfor %}
+        </div>
+      </article>
+
+      <article id="data" data-reveal-scroll>
+        <h2 class="text-h2">Data model</h2>
+        <pre class="code-block mt-6 text-[0.75rem]">users ─┬─< tasks ─┬─< subtasks ─┬─< routing_decisions
+       │          │              └─< approval_requests
+       │          └── evaluations (1:1)
+       ├─< datasets
+       ├─< experiments ─┬─< benchmark_tasks
+       │                └─< experiment_runs ─── tasks
+       ├─< prompt_optimizations · optimization_batches
+       └─< activity_logs
+plugins ─< capabilities ─< routing_stats (feedback store)
+settings · intent_examples · cache_entries</pre>
+      </article>
+
+      <article id="honesty" data-reveal-scroll>
+        <h2 class="text-h2">Assumptions &amp; engineering decisions</h2>
+        <ul class="mt-6 space-y-3 text-label text-muted">
+          <li class="alert alert-info">The paper's PromptRewrite-1200 dataset and fine-tuned weights were not supplied. Until a checkpoint is configured, the optimizer runs a documented rule-based fallback, and its scores are this installation's measurements, not the paper's.</li>
+          <li class="alert alert-info">Intent seed examples were written for this project to bootstrap the classifier. Users add labelled corrections from the task detail page.</li>
+          <li class="alert alert-info">LLM APIs return no calibrated confidence, so a configurable prior (0.8) is used. LLM pricing is never assumed and must be entered on the Registry page or in .env.</li>
+          <li class="alert alert-info">Memory is reported as process RSS growth during execution. It is indicative only because the server process is shared.</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, empty_state %}
+{% block title %}Datasets{% endblock %}
+{% block page_id %}datasets{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Datasets</span>{% endblock %}
+{% block content %}
+{% call page_header('Datasets', 'Upload CSV/TSV files for profiling, querying, anomaly detection, segmentation, forecasting and driver analysis.', 'Research') %}
+  <button class="btn btn-primary" data-modal-open="upload-modal">{{ icon('upload') }} Upload dataset</button>
+{% endcall %}
+
+<form method="get" class="mb-4 max-w-md" role="search" data-reveal>
+  <label class="relative block"><span class="sr-only">Search datasets</span>
+    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle">{{ icon('search') }}</span>
+    <input type="search" name="q" value="{{ q }}" class="input pl-9" placeholder="Search by name…" data-autosubmit>
+  </label>
+</form>
+
+{% if datasets %}
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" id="dataset-grid">
+  {% for d in datasets %}
+  <article class="card card-pad card-hover spotlight flex flex-col" data-reveal data-dataset-card="{{ d.id }}">
+    <div class="flex items-start gap-3">
+      <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-t1/30 bg-t1/10 text-t1">{{ icon('database') }}</div>
+      <div class="min-w-0 flex-1">
+        <a href="{{ url_for('datasets.detail', dataset_id=d.id) }}" class="block truncate text-label font-semibold hover:text-primary">{{ d.name }}</a>
+        <p class="truncate text-caption text-subtle">{{ d.original_name }} · {{ d.size_bytes|bytes }}</p>
+      </div>
+    </div>
+    {% if d.description %}<p class="mt-3 line-clamp-2 text-label text-muted">{{ d.description }}</p>{% endif %}
+    <dl class="mt-4 grid grid-cols-3 gap-2 text-center">
+      <div class="panel py-2"><dt class="text-caption text-subtle">Rows</dt><dd class="font-mono text-label">{{ d.n_rows|num }}</dd></div>
+      <div class="panel py-2"><dt class="text-caption text-subtle">Columns</dt><dd class="font-mono text-label">{{ d.n_cols }}</dd></div>
+      <div class="panel py-2"><dt class="text-caption text-subtle">Added</dt><dd class="font-mono text-label">{{ d.created_at|ago }}</dd></div>
+    </dl>
+    <div class="mt-4 flex gap-2 pt-1">
+      <a href="{{ url_for('tasks.console', dataset=d.id) }}" class="btn btn-secondary btn-sm flex-1">{{ icon('play', 'h-3.5 w-3.5') }} Analyse</a>
+      <a href="{{ url_for('datasets.detail', dataset_id=d.id) }}" class="btn btn-ghost btn-sm">Details</a>
+      <button class="btn btn-ghost btn-sm text-subtle hover:text-danger" data-delete-dataset="{{ d.id }}" data-name="{{ d.name }}" aria-label="Delete {{ d.name }}">{{ icon('trash') }}</button>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% elif q %}
+  {{ empty_state('search', 'No datasets match "' ~ q ~ '"', 'Try another name.', url_for('datasets.index'), 'Clear search') }}
+{% else %}
+  <div class="empty-state" data-reveal>
+    <div class="empty-icon">{{ icon('database', 'h-5 w-5') }}</div>
+    <h3 class="text-h3">No datasets yet</h3>
+    <p class="mt-1 max-w-sm text-label text-muted">Upload a CSV, then ask questions like "Analyze this dataset and identify why churn increased".</p>
+    <button class="btn btn-primary mt-5" data-modal-open="upload-modal">{{ icon('upload') }} Upload a CSV</button>
+  </div>
+{% endif %}
+
+<div class="modal-root" id="upload-modal" role="dialog" aria-modal="true" aria-labelledby="upload-title">
+  <div class="modal-backdrop" data-modal-close></div>
+  <form class="modal-panel space-y-5" data-modal-panel id="upload-form" novalidate>
+    <div class="flex items-start justify-between"><div><h2 id="upload-title" class="text-h3">Upload dataset</h2><p class="text-caption text-muted">CSV or TSV · up to 10 MB · header row required</p></div>
+      <button type="button" class="btn btn-ghost btn-icon-only" data-modal-close aria-label="Close">{{ icon('x') }}</button></div>
+    <div class="field">
+      <label for="ds-file" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface-2/40 px-6 py-8 text-center transition-colors hover:border-primary/50" data-dropzone>
+        <span class="empty-icon">{{ icon('upload', 'h-5 w-5') }}</span>
+        <span class="text-label font-medium" data-file-label>Drop a file here or click to browse</span>
+      </label>
+      <input id="ds-file" name="file" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values" class="sr-only">
+      <p class="field-error" data-error-for="file" role="alert"></p>
+    </div>
+    <div class="field"><label class="label" for="ds-name">Name</label><input id="ds-name" name="name" class="input" maxlength="160" placeholder="Defaults to the file name"><p class="field-error" data-error-for="name" role="alert"></p></div>
+    <div class="field"><label class="label" for="ds-desc">Description <span class="font-normal text-subtle">(optional)</span></label><textarea id="ds-desc" name="description" class="textarea min-h-[4.5rem]" maxlength="2000"></textarea></div>
+    <div class="meter hidden" data-progress><span class="bg-primary" style="transform: scaleX(0)"></span></div>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button type="submit" class="btn btn-primary" id="upload-btn">Upload</button></div>
+  </form>
+</div>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/datasets.js') }}"></script>{% endblock %}

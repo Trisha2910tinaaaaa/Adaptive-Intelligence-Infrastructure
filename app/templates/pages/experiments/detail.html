@@ -1,0 +1,90 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import status_badge, empty_state %}
+{% block title %}{{ exp.name }}{% endblock %}
+{% block page_id %}experiment-detail{% endblock %}
+{% block vendor_scripts %}<script src="{{ asset('vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block breadcrumbs %}<span>/</span><a href="{{ url_for('experiments.index') }}">Experiments</a><span>/</span><span class="truncate text-ink">{{ exp.name }}</span>{% endblock %}
+{% block content %}
+<header class="page-header" data-reveal>
+  <div class="min-w-0">
+    <div class="flex items-center gap-2" data-status>{{ status_badge(exp.status) }}</div>
+    <h1 class="page-title mt-3 break-words">{{ exp.name }}</h1>
+    {% if exp.description %}<p class="page-subtitle">{{ exp.description }}</p>{% endif %}
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{{ url_for('experiments.edit', exp_id=exp.id) }}" class="btn btn-secondary {{ 'pointer-events-none opacity-50' if exp.status == 'running' }}">{{ icon('edit') }} Edit</a>
+    {% if exp.summary %}
+    <a href="{{ url_for('experiments.runs_csv', exp_id=exp.id) }}" class="btn btn-secondary" data-no-transition>{{ icon('download') }} Runs CSV</a>
+    <a href="{{ url_for('experiments.report', exp_id=exp.id) }}" class="btn btn-secondary" data-no-transition>{{ icon('file') }} PDF report</a>
+    {% endif %}
+    <button class="btn btn-danger btn-icon-only" data-delete aria-label="Delete experiment" {% if exp.status == 'running' %}disabled{% endif %}>{{ icon('trash') }}</button>
+    <button class="btn btn-primary" data-run {% if exp.status == 'running' %}disabled{% endif %}>{{ icon('play', 'h-3.5 w-3.5') }} {{ 'Re-run' if exp.summary else 'Run experiment' }}</button>
+  </div>
+</header>
+
+<section class="card card-pad mb-6 {{ '' if exp.status == 'running' else 'hidden' }}" id="progress-card" aria-live="polite">
+  <div class="flex items-center justify-between"><p class="section-title">Running…</p><span class="font-mono text-label" data-progress-label>{{ (exp.progress * 100)|round|int }}%</span></div>
+  <div class="meter mt-3 h-2"><span class="bg-primary transition-transform duration-500" data-progress-bar style="transform: scaleX({{ exp.progress }})"></span></div>
+  <p class="mt-2 text-caption text-muted">Runs execute in the background. You can leave this page; progress is saved.</p>
+</section>
+{% if exp.status == 'failed' and exp.error %}<p class="alert alert-danger mb-6">{{ icon('alert', 'mt-0.5 h-4 w-4 shrink-0 text-danger') }} {{ exp.error }}</p>{% endif %}
+
+{% set s = exp.summary or {} %}
+{% if s %}
+  {% if s.values()|selectattr('llm_unavailable_runs')|list %}<p class="alert alert-warning mb-6">{{ icon('info', 'mt-0.5 h-4 w-4 shrink-0 text-warning') }} Some Baseline A runs had no LLM available and used the strongest available method instead. They do not represent a true always-LLM baseline.</p>{% endif %}
+  <section class="table-wrap" data-reveal>
+    <table class="data-table table-stack">
+      <thead><tr><th>Variant</th><th>Pass rate</th><th>Quality</th><th>Correctness</th><th>Mean latency</th><th>p95 latency</th><th>Cost</th><th>LLM calls / step</th><th>Cache hits</th><th>Escalations</th></tr></thead>
+      <tbody>
+      {% for v in exp.variants if v in s %}{% set r = s[v] %}
+        <tr><td data-label="Variant" class="font-medium">{{ r.label }}</td>
+          <td data-label="Pass rate" class="font-mono">{{ r.pass_rate|pct(0) }}</td><td data-label="Quality" class="font-mono">{{ '%.3f'|format(r.mean_quality) }}</td>
+          <td data-label="Correctness" class="font-mono">{{ '%.3f'|format(r.mean_correctness) if r.mean_correctness is not none else '-' }}</td>
+          <td data-label="Mean latency" class="font-mono">{{ r.mean_latency_ms|num(1) }} ms</td><td data-label="p95" class="font-mono">{{ r.p95_latency_ms|num(1) }} ms</td>
+          <td data-label="Cost" class="font-mono">${{ '%.5f'|format(r.total_cost) }}</td><td data-label="LLM / step" class="font-mono">{{ '%.2f'|format(r.llm_calls_per_subtask) }}</td>
+          <td data-label="Cache" class="font-mono">{{ r.cache_hit_rate|pct(0) }}</td><td data-label="Escalations" class="font-mono">{{ r.escalations }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="mt-4 grid gap-4 lg:grid-cols-3">
+    <div class="card card-pad" data-reveal-scroll><h2 class="section-title">Quality vs pass rate</h2><div class="mt-4 h-60"><canvas id="c-quality"></canvas></div></div>
+    <div class="card card-pad" data-reveal-scroll><h2 class="section-title">Mean latency (ms)</h2><div class="mt-4 h-60"><canvas id="c-latency"></canvas></div></div>
+    <div class="card card-pad" data-reveal-scroll><h2 class="section-title">Steps per tier</h2><div class="mt-4 h-60"><canvas id="c-tiers"></canvas></div></div>
+  </section>
+{% elif exp.status != 'running' %}
+  {{ empty_state('flask', 'Not run yet', 'Run the experiment to produce measured comparisons between the selected variants.') }}
+{% endif %}
+
+<section class="mt-8" data-reveal-scroll>
+  <h2 class="section-title mb-3">Benchmark tasks ({{ exp.benchmark_tasks|length }})</h2>
+  <ol class="card divide-y divide-line">
+    {% for b in exp.benchmark_tasks %}
+    <li class="flex gap-3 px-4 py-3 text-label"><span class="w-6 shrink-0 font-mono text-caption text-subtle">{{ loop.index }}</span><span class="flex-1">{{ b.input_text }}</span>
+      {% if b.expected_output %}<span class="badge badge-neutral">expect: {{ b.expected_output|truncate(24, True, '…') }}</span>{% endif %}{% if b.dataset %}<span class="badge badge-t1">{{ b.dataset.name }}</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+
+{% if runs %}
+<section class="mt-8" data-reveal-scroll>
+  <details class="group">
+    <summary class="flex cursor-pointer list-none items-center gap-2 section-title">{{ icon('chevron-right', 'h-4 w-4 transition-transform group-open:rotate-90') }} Individual runs ({{ runs|length }})</summary>
+    <div class="table-wrap mt-3 max-h-[30rem] overflow-auto" data-lenis-prevent>
+      <table class="data-table table-stack text-caption">
+        <thead><tr><th>Run</th><th>Variant</th><th>Task</th><th>Status</th><th>Quality</th><th>Latency</th><th>LLM calls</th><th>Trace</th></tr></thead>
+        <tbody>{% for r in runs %}{% set m = r.metrics or {} %}
+          <tr><td data-label="Run" class="font-mono">{{ r.id }}·{{ r.repeat_index }}</td><td data-label="Variant">{{ variants[r.variant] }}</td><td data-label="Task" class="max-w-[16rem] truncate">{{ r.benchmark_task.input_text }}</td>
+            <td data-label="Status">{{ status_badge(m.get('status', 'pending')) }}</td><td data-label="Quality" class="font-mono">{{ '%.2f'|format(m.quality) if m.get('quality') is not none else '-' }}</td>
+            <td data-label="Latency" class="font-mono">{{ (m.get('latency_ms') or 0)|num(1) }} ms</td><td data-label="LLM" class="font-mono">{{ m.get('llm_calls', '-') }}</td>
+            <td data-label="Trace">{% if run_task_ids[r.id] %}<a class="text-primary hover:underline" href="{{ url_for('tasks.detail', task_id=run_task_ids[r.id]) }}">#{{ run_task_ids[r.id] }}</a>{% endif %}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+    </div>
+  </details>
+</section>
+{% endif %}
+<script type="application/json" id="exp-data">{{ exp_json|tojson }}</script>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/experiment_detail.js') }}"></script>{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, tier_badge, empty_state %}
+{% block title %}Capability registry{% endblock %}
+{% block page_id %}registry{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Capability registry</span>{% endblock %}
+{% block content %}
+{% set admin = current_user.is_admin %}
+{% call page_header('Capability registry', 'Every method the router can choose from, its operational profile and the feedback store that shapes routing.', 'System') %}
+  {% if admin %}
+  <button class="btn btn-secondary" data-clear-cache>{{ icon('trash') }} Clear cache ({{ cache_count }})</button>
+  <button class="btn btn-danger" data-reset-stats>{{ icon('refresh') }} Reset feedback</button>
+  {% endif %}
+{% endcall %}
+{% if not admin %}<p class="alert alert-info mb-6" data-reveal>{{ icon('info', 'mt-0.5 h-4 w-4 shrink-0 text-primary') }} Read-only view. Administrators can enable/disable capabilities and set prices.</p>{% endif %}
+
+<div class="tabs mb-5 w-fit" role="tablist" data-tabs aria-label="Registry sections" data-reveal>
+  <button class="tab" role="tab" id="tab-caps" aria-controls="panel-caps" aria-selected="true">Capabilities</button>
+  <button class="tab" role="tab" id="tab-stats" aria-controls="panel-stats" aria-selected="false">Feedback store</button>
+  <button class="tab" role="tab" id="tab-plugins" aria-controls="panel-plugins" aria-selected="false">Domain plugins</button>
+  <button class="tab" role="tab" id="tab-intents" aria-controls="panel-intents" aria-selected="false">Intent classifier</button>
+</div>
+
+<div id="panel-caps" role="tabpanel" aria-labelledby="tab-caps" class="space-y-8">
+  {% for tier in range(4) %}
+  {% set caps = capabilities|selectattr('tier', 'equalto', tier)|list %}
+  <section data-reveal-scroll>
+    <div class="mb-3 flex items-center gap-3"><span class="h-5 w-1 rounded-full bg-t{{ tier }}"></span><h2 class="section-title">Tier {{ tier }} · {{ tier|tier_name }}</h2><span class="text-caption text-subtle">{{ caps|length }} capability(ies)</span>
+      {% if tier == 3 %}<span class="badge {{ 'badge-success' if llm.available else 'badge-warning' }} ml-auto">{{ 'Connected: ' ~ llm.model if llm.available else 'Not configured: ' ~ llm.reason }}</span>{% endif %}
+      {% if tier == 2 %}<span class="badge badge-t2 ml-auto">Optimizer: {{ optimizer.method }}</span>{% endif %}</div>
+    <div class="grid gap-3 lg:grid-cols-2">
+      {% for c in caps %}
+      <form class="card card-pad" data-cap-form="{{ c.id }}" novalidate>
+        <div class="flex items-start gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2"><h3 class="text-label font-semibold">{{ c.name }}</h3><span class="font-mono text-caption text-subtle">{{ c.key }}</span></div>
+            <p class="mt-1 text-caption text-muted">{{ c.description }}</p>
+            <p class="mt-2 flex flex-wrap gap-1">{% for i in meta[c.key].intents %}<span class="badge badge-neutral py-0">{{ i }}</span>{% endfor %}</p>
+          </div>
+          <label class="relative shrink-0" title="Enabled"><span class="sr-only">Enable {{ c.name }}</span>
+            <input type="checkbox" name="enabled" class="peer sr-only" {% if c.enabled %}checked{% endif %} {% if not admin %}disabled{% endif %} data-cap-toggle><span class="switch"></span></label>
+        </div>
+        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {% for key, label, step in [('cost_per_call', '$ / call', '0.0001'), ('cost_per_1k_input', '$ / 1k in', '0.0001'), ('cost_per_1k_output', '$ / 1k out', '0.0001'), ('est_latency_ms', 'Est. ms', '1')] %}
+          <label class="field text-caption text-muted">{{ label }}
+            <input type="number" min="0" step="{{ step }}" name="{{ key }}" value="{{ c[key] }}" class="input mt-1 px-2.5 py-1.5 font-mono text-caption" {% if not admin %}disabled{% endif %}>
+            <span class="field-error" data-error-for="{{ key }}"></span></label>
+          {% endfor %}
+        </div>
+        {% if admin %}<div class="mt-3 flex justify-end"><button type="submit" class="btn btn-secondary btn-sm">Save</button></div>{% endif %}
+      </form>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+<div id="panel-stats" role="tabpanel" aria-labelledby="tab-stats" hidden>
+  {% if stats %}
+  <div class="table-wrap">
+    <table class="data-table table-stack">
+      <thead><tr><th>Capability</th><th>Intent</th><th>Runs</th><th>Success rate (Laplace)</th><th>Avg quality</th><th>Avg latency</th></tr></thead>
+      <tbody>{% for s in stats %}{% set d = s.to_dict() %}
+        <tr><td data-label="Capability"><span class="flex items-center gap-2">{{ tier_badge(d.tier, 'T' ~ d.tier) }}<span class="font-mono text-caption">{{ d.capability }}</span></span></td>
+          <td data-label="Intent">{{ d.intent }}</td><td data-label="Runs" class="font-mono">{{ d.runs }}</td>
+          <td data-label="Success" class="min-w-[9rem]"><span class="font-mono">{{ '%.2f'|format(d.success_rate) }}</span><div class="meter mt-1"><span class="{{ 'bg-success' if d.success_rate >= 0.6 else 'bg-danger' }}" style="transform: scaleX({{ d.success_rate }})"></span></div></td>
+          <td data-label="Quality" class="font-mono">{{ '%.2f'|format(d.avg_quality) }}</td><td data-label="Latency" class="font-mono">{{ d.avg_latency_ms|num(1) }} ms</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('activity', 'Feedback store is empty', 'Statistics accumulate as adaptive tasks run and as users rate routing decisions.') }}{% endif %}
+</div>
+
+<div id="panel-plugins" role="tabpanel" aria-labelledby="tab-plugins" hidden>
+  <div class="grid gap-3 lg:grid-cols-2">
+    {% for p in plugins %}
+    <form class="card card-pad" data-plugin-form="{{ p.id }}" novalidate>
+      <div class="flex items-start gap-3">
+        <div class="min-w-0 flex-1"><h3 class="text-label font-semibold">{{ p.name }} <span class="font-mono text-caption font-normal text-subtle">{{ p.key }}</span></h3>
+          <p class="mt-1 text-caption text-muted">{{ p.description }}</p>
+          <p class="mt-1 text-caption text-subtle">{{ p.capabilities|length }} capability(ies)</p></div>
+        <label class="relative shrink-0"><span class="sr-only">Enable {{ p.name }}</span><input type="checkbox" name="enabled" class="peer sr-only" {% if p.enabled %}checked{% endif %} {% if not admin %}disabled{% endif %}><span class="switch"></span></label>
+      </div>
+      <label class="mt-4 block text-caption text-muted">Domain keywords (comma-separated)
+        <textarea name="keywords" class="textarea mt-1 min-h-[4rem] text-caption" {% if not admin %}disabled{% endif %}>{{ p.keywords|join(', ') }}</textarea></label>
+      {% if admin %}<div class="mt-3 flex justify-end"><button type="submit" class="btn btn-secondary btn-sm">Save</button></div>{% endif %}
+    </form>
+    {% endfor %}
+  </div>
+</div>
+
+<div id="panel-intents" role="tabpanel" aria-labelledby="tab-intents" hidden>
+  <p class="mb-4 max-w-2xl text-label text-muted">TF-IDF (word 1-2 grams + char 2-4 grams) with multinomial logistic regression, trained on the labelled examples below. Corrections made on task pages are added as <span class="badge badge-primary py-0">feedback</span> examples and the model retrains automatically.</p>
+  <div class="table-wrap">
+    <table class="data-table table-stack"><thead><tr><th>Intent</th><th>Seed examples</th><th>Feedback examples</th></tr></thead>
+      <tbody>{% for intent, n in intents.items() %}<tr><td data-label="Intent" class="font-mono">{{ intent }}</td><td data-label="Seed" class="font-mono">{{ n.seed }}</td><td data-label="Feedback" class="font-mono {{ 'text-primary' if n.feedback }}">{{ n.feedback }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/registry.js') }}"></script>{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, status_badge, empty_state %}
+{% block title %}Approvals{% endblock %}
+{% block page_id %}approvals{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Approvals</span>{% endblock %}
+{% block content %}
+{% call page_header('Human-in-the-loop approvals', 'High-risk steps pause here, for example when personal data would be sent to an external LLM. Approving resumes the workflow; rejecting re-routes to non-LLM methods.', 'Safety') %}{% endcall %}
+
+<nav class="tabs mb-5 w-fit" aria-label="Filter by status" data-reveal>
+  {% for s in ['pending', 'approved', 'rejected', 'all'] %}
+  <a href="{{ url_for('approvals.index', status=s) }}" class="tab {{ 'bg-surface shadow-card text-ink' if status == s }}" {% if status == s %}aria-current="page"{% endif %}>{{ s|capitalize }}</a>
+  {% endfor %}
+</nav>
+
+{% if approvals %}
+<div class="space-y-3">
+  {% for a in approvals %}
+  {% set st = a.subtask %}
+  <article class="card card-pad" data-reveal data-approval="{{ a.id }}">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-warning/30 bg-warning/10 text-warning">{{ icon('shield', 'h-5 w-5') }}</div>
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2">{{ status_badge(a.status) }}<span class="font-mono text-caption text-subtle">#{{ a.id }} · {{ a.created_at|ago }} · {{ a.capability_key }}</span></div>
+        <h2 class="mt-2 text-label font-semibold"><a class="hover:text-primary" href="{{ url_for('tasks.detail', task_id=st.task_id) }}#subtask-{{ st.id }}">Task #{{ st.task_id }}: {{ st.task.title }}</a></h2>
+        <p class="mt-1 text-label text-muted">{{ a.reason }}</p>
+        <pre class="code-block mt-3 max-h-40 overflow-auto whitespace-pre-wrap text-caption" data-lenis-prevent>{{ st.description }}</pre>
+        {% if a.status != 'pending' %}<p class="mt-2 text-caption text-subtle">Reviewed by {{ a.reviewer.name if a.reviewer else '-' }}{% if a.reviewer_note %}: "{{ a.reviewer_note }}"{% endif %}</p>{% endif %}
+      </div>
+      {% if a.status == 'pending' and current_user.is_admin %}
+      <div class="flex w-full flex-col gap-2 lg:w-64">
+        <label class="sr-only" for="note-{{ a.id }}">Reviewer note</label>
+        <textarea id="note-{{ a.id }}" class="textarea min-h-[4rem] text-caption" placeholder="Optional note" maxlength="1000"></textarea>
+        <div class="flex gap-2"><button class="btn btn-danger flex-1" data-decision="reject">Reject</button><button class="btn btn-primary flex-1" data-decision="approve">Approve</button></div>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+  {{ empty_state('shield', 'Nothing to review' if status == 'pending' else 'No ' ~ status ~ ' requests', 'Requests appear when an adaptive workflow needs human approval before a high-risk step.') }}
+{% endif %}
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/approvals.js') }}"></script>{% endblock %}

@@ -1,0 +1,125 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header %}
+{% block title %}Settings{% endblock %}
+{% block page_id %}settings{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Settings</span>{% endblock %}
+{% block content %}
+{% call page_header('Settings', 'Your account, and for administrators, the router and evaluator policy, plus user management.', 'System') %}{% endcall %}
+
+<div class="tabs mb-6 w-fit" role="tablist" data-tabs aria-label="Settings sections" data-reveal>
+  <button class="tab" role="tab" id="tab-account" aria-controls="panel-account" aria-selected="true">Account</button>
+  {% if current_user.is_admin %}
+  <button class="tab" role="tab" id="tab-policy" aria-controls="panel-policy" aria-selected="false">Router &amp; evaluator</button>
+  <button class="tab" role="tab" id="tab-users" aria-controls="panel-users" aria-selected="false">Users</button>
+  {% endif %}
+  <button class="tab" role="tab" id="tab-system" aria-controls="panel-system" aria-selected="false">System</button>
+</div>
+
+{# ------------------------------------------------------------ account #}
+<div id="panel-account" role="tabpanel" aria-labelledby="tab-account" class="grid gap-6 lg:grid-cols-2">
+  <form class="card card-pad space-y-5" id="profile-form" novalidate>
+    <h2 class="section-title">Profile</h2>
+    <div class="field"><label class="label" for="p-name">Name</label><input id="p-name" name="name" class="input" value="{{ current_user.name }}" data-validate="required name"><p class="field-error" data-error-for="name"></p></div>
+    <div class="field"><label class="label" for="p-email">Email</label><input id="p-email" name="email" type="email" class="input" value="{{ current_user.email }}" data-validate="required email"><p class="field-error" data-error-for="email"></p></div>
+    <div class="flex justify-end"><button class="btn btn-primary" type="submit">Save profile</button></div>
+  </form>
+  <form class="card card-pad space-y-5" id="password-form" novalidate>
+    <h2 class="section-title">Change password</h2>
+    <div class="field"><label class="label" for="pw-current">Current password</label><input id="pw-current" name="current" type="password" class="input" autocomplete="current-password" data-validate="required"><p class="field-error" data-error-for="current"></p></div>
+    <div class="field"><label class="label" for="pw-new">New password</label><input id="pw-new" name="new" type="password" class="input" autocomplete="new-password" data-validate="required password"><p class="field-error" data-error-for="new"></p></div>
+    <div class="field"><label class="label" for="pw-confirm">Confirm new password</label><input id="pw-confirm" name="confirm" type="password" class="input" autocomplete="new-password" data-validate="required match:new"><p class="field-error" data-error-for="confirm"></p></div>
+    <div class="flex justify-end"><button class="btn btn-primary" type="submit">Update password</button></div>
+  </form>
+  <form class="card card-pad space-y-4 border-danger/30 lg:col-span-2" id="delete-account-form" novalidate>
+    <div><h2 class="section-title text-danger">Delete account</h2><p class="text-label text-muted">Permanently deletes your account, tasks, datasets and experiments.</p></div>
+    <div class="field max-w-sm"><label class="label" for="del-pw">Confirm with your password</label><input id="del-pw" name="password" type="password" class="input" autocomplete="current-password"><p class="field-error" data-error-for="password"></p></div>
+    <button class="btn btn-danger" type="submit">{{ icon('trash') }} Delete my account</button>
+  </form>
+</div>
+
+{% if current_user.is_admin %}
+{# ------------------------------------------------------------ policy #}
+<div id="panel-policy" role="tabpanel" aria-labelledby="tab-policy" hidden>
+  <form id="settings-form" class="space-y-6" novalidate>
+    {% for group, items in groups %}
+    <fieldset class="card card-pad">
+      <legend class="sr-only">{{ group }}</legend>
+      <h2 class="section-title">{{ group }}</h2>
+      <div class="mt-4 grid gap-x-6 gap-y-5 md:grid-cols-2">
+        {% for s in items %}
+        <div class="field">
+          {% if s.value_type == 'bool' %}
+          <label class="flex cursor-pointer items-start justify-between gap-4">
+            <span><span class="block text-label font-medium">{{ s.label }}</span><span class="block text-caption text-muted">{{ s.description }}</span></span>
+            <span class="relative mt-0.5"><input type="checkbox" name="{{ s.key }}" class="peer sr-only" data-type="bool" {% if s.value %}checked{% endif %}><span class="switch"></span></span>
+          </label>
+          {% elif s.value_type == 'list' %}
+          <label class="label" for="s-{{ s.key }}">{{ s.label }}</label>
+          <input id="s-{{ s.key }}" name="{{ s.key }}" class="input" data-type="list" value="{{ s.value|join(', ') }}" placeholder="comma, separated, terms">
+          <p class="hint">{{ s.description }}</p>
+          {% else %}
+          <label class="label" for="s-{{ s.key }}">{{ s.label }}</label>
+          <input id="s-{{ s.key }}" name="{{ s.key }}" type="number" class="input font-mono" data-type="{{ s.value_type }}" value="{{ s.value }}"
+                 step="{{ '1' if s.value_type == 'int' else '0.01' }}" {% if s.min_value is not none %}min="{{ s.min_value }}"{% endif %} {% if s.max_value is not none %}max="{{ s.max_value }}"{% endif %}>
+          <p class="hint">{{ s.description }}{% if s.min_value is not none %} Range {{ s.min_value|round(2) }}–{{ s.max_value|round(2) }}.{% endif %}</p>
+          {% endif %}
+          <p class="field-error" data-error-for="{{ s.key }}"></p>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="sticky bottom-4 z-10 flex justify-end">
+      <button type="submit" class="btn btn-primary shadow-lift">{{ icon('check') }} Save policy</button>
+    </div>
+  </form>
+</div>
+
+{# ------------------------------------------------------------ users #}
+<div id="panel-users" role="tabpanel" aria-labelledby="tab-users" hidden>
+  <div class="table-wrap">
+    <table class="data-table table-stack">
+      <thead><tr><th>User</th><th>Role</th><th>Active</th><th>Joined</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr data-user-row="{{ u.id }}">
+          <td data-label="User"><p class="font-medium">{{ u.name }}{% if u.id == current_user.id %} <span class="badge badge-primary py-0">you</span>{% endif %}</p><p class="text-caption text-subtle">{{ u.email }}</p></td>
+          <td data-label="Role"><select class="select w-auto py-1.5 text-caption" data-user-role="{{ u.id }}" {% if u.id == current_user.id %}disabled{% endif %} aria-label="Role for {{ u.name }}">{% for r in roles %}<option value="{{ r }}" {% if u.role == r %}selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}</select></td>
+          <td data-label="Active"><label class="relative inline-flex"><span class="sr-only">Active</span><input type="checkbox" class="peer sr-only" data-user-active="{{ u.id }}" {% if u.is_active_account %}checked{% endif %} {% if u.id == current_user.id %}disabled{% endif %}><span class="switch"></span></label></td>
+          <td data-label="Joined" class="text-caption text-muted">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+          <td class="text-right">{% if u.id != current_user.id %}<button class="btn btn-ghost btn-icon-only text-subtle hover:text-danger" data-user-delete="{{ u.id }}" data-name="{{ u.name }}" aria-label="Delete {{ u.name }}">{{ icon('trash') }}</button>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{# ------------------------------------------------------------ system #}
+<div id="panel-system" role="tabpanel" aria-labelledby="tab-system" hidden>
+  <div class="grid gap-4 md:grid-cols-2">
+    <div class="card card-pad">
+      <h2 class="section-title">LLM adapter</h2>
+      <dl class="mt-4 space-y-2 text-label">
+        <div class="flex justify-between gap-4"><dt class="text-muted">Status</dt><dd><span class="badge {{ 'badge-success' if llm.available else 'badge-warning' }}">{{ 'Connected' if llm.available else 'Not configured' }}</span></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-muted">Model</dt><dd class="font-mono">{{ llm.model or '-' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-muted">Endpoint</dt><dd class="truncate font-mono">{{ llm.base }}</dd></div>
+        {% if not llm.available %}<div class="flex justify-between gap-4"><dt class="text-muted">Reason</dt><dd>{{ llm.reason }}</dd></div>{% endif %}
+      </dl>
+      <p class="mt-4 text-caption text-subtle">Configured via <code class="kbd">GEMINI_API_KEY</code> and <code class="kbd">GEMINI_MODEL</code> (or <code class="kbd">LLM_API_BASE</code> / <code class="kbd">LLM_API_KEY</code> / <code class="kbd">LLM_MODEL</code>) in <code class="kbd">.env</code>. Keys are never shown or stored in the database.</p>
+    </div>
+    <div class="card card-pad">
+      <h2 class="section-title">Prompt optimizer (base paper)</h2>
+      <dl class="mt-4 space-y-2 text-label">
+        <div class="flex justify-between gap-4"><dt class="text-muted">Method</dt><dd><span class="badge badge-t2">{{ optimizer.method }}</span></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-muted">Tokenizer</dt><dd class="font-mono">{{ optimizer.tokenizer }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-muted">Checkpoint</dt><dd class="truncate font-mono">{{ optimizer.model_path or 'none' }}</dd></div>
+      </dl>
+      {% if optimizer.load_error %}<p class="alert alert-danger mt-4 text-caption">{{ optimizer.load_error }}</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/settings.js') }}"></script>{% endblock %}

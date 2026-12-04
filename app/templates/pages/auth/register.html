@@ -1,0 +1,34 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<h1 class="text-h1" data-reveal>Create your account</h1>
+<p class="mt-2 text-muted" data-reveal>The first account on a new installation becomes its administrator.</p>
+{% if errors.form %}<div class="alert alert-danger mt-6" role="alert">{{ errors.form }}</div>{% endif %}
+<form method="post" class="mt-8 space-y-5" data-validate-form novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field {{ 'is-invalid' if errors.name }}" data-reveal>
+    <label class="label" for="name">Full name</label>
+    <input class="input" id="name" name="name" autocomplete="name" value="{{ form.name }}" data-validate="required name" autofocus>
+    <p class="field-error" data-error-for="name" role="alert">{{ errors.name }}</p>
+  </div>
+  <div class="field {{ 'is-invalid' if errors.email }}" data-reveal>
+    <label class="label" for="email">Email</label>
+    <input class="input" id="email" name="email" type="email" autocomplete="email" value="{{ form.email }}" data-validate="required email">
+    <p class="field-error" data-error-for="email" role="alert">{{ errors.email }}</p>
+  </div>
+  <div class="field {{ 'is-invalid' if errors.password }}" data-reveal>
+    <div class="flex items-center justify-between"><label class="label" for="password">Password</label>
+      <button type="button" class="text-caption text-muted hover:text-ink" data-toggle-password="password" aria-pressed="false">Show</button></div>
+    <input class="input" id="password" name="password" type="password" autocomplete="new-password" data-validate="required password" aria-describedby="pw-hint">
+    <p class="hint" id="pw-hint">At least 8 characters with a letter and a number.</p>
+    <p class="field-error" data-error-for="password" role="alert">{{ errors.password }}</p>
+  </div>
+  <div class="field {{ 'is-invalid' if errors.confirm }}" data-reveal>
+    <label class="label" for="confirm">Confirm password</label>
+    <input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password" data-validate="required match:password">
+    <p class="field-error" data-error-for="confirm" role="alert">{{ errors.confirm }}</p>
+  </div>
+  <button type="submit" class="btn btn-primary w-full" data-reveal>Create account</button>
+</form>
+<p class="mt-8 text-center text-label text-muted" data-reveal>Already have an account? <a class="font-medium text-primary hover:underline" href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}

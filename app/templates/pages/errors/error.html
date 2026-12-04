@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block body %}
+<main id="main" class="relative grid min-h-screen place-items-center overflow-hidden px-4">
+  <div class="grid-bg pointer-events-none absolute inset-0"></div>
+  <div class="relative max-w-md text-center">
+    <p class="font-mono text-[5rem] font-medium leading-none tracking-tighter text-gradient" data-reveal>{{ code }}</p>
+    <h1 class="mt-4 text-h1" data-reveal>{{ title }}</h1>
+    <p class="mt-3 text-muted" data-reveal>{{ message }}</p>
+    <div class="mt-8 flex justify-center gap-3" data-reveal>
+      <a href="{{ url_for('main.app_home') }}" class="btn btn-primary">Go to the app {{ icon('arrow-right', 'btn-icon h-4 w-4') }}</a>
+      <a href="{{ url_for('main.landing') }}" class="btn btn-secondary">Home</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

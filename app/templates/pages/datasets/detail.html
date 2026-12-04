@@ -1,0 +1,88 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import status_badge, meter %}
+{% block title %}{{ ds.name }}{% endblock %}
+{% block page_id %}dataset-detail{% endblock %}
+{% block breadcrumbs %}<span>/</span><a href="{{ url_for('datasets.index') }}">Datasets</a><span>/</span><span class="truncate text-ink">{{ ds.name }}</span>{% endblock %}
+{% block content %}
+<header class="page-header" data-reveal>
+  <div class="min-w-0">
+    <p class="eyebrow mb-2">Dataset</p>
+    <h1 class="page-title break-words" data-ds-name>{{ ds.name }}</h1>
+    <p class="page-subtitle">{{ ds.original_name }} · {{ ds.size_bytes|bytes }} · uploaded {{ ds.created_at|ago }}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <button class="btn btn-secondary" data-modal-open="edit-modal">{{ icon('edit') }} Edit</button>
+    <button class="btn btn-danger" data-delete-dataset="{{ ds.id }}" data-name="{{ ds.name }}" data-redirect="{{ url_for('datasets.index') }}">{{ icon('trash') }} Delete</button>
+    <a href="{{ url_for('tasks.console', dataset=ds.id) }}" class="btn btn-primary">{{ icon('play', 'h-3.5 w-3.5') }} Analyse</a>
+  </div>
+</header>
+
+<dl class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4" data-reveal>
+  {% for label, value in [('Rows', profile.rows|num), ('Columns', profile.columns), ('Duplicate rows', profile.duplicate_rows|num), ('Columns with gaps', profile.column_profiles|selectattr('missing')|list|length)] %}
+  <div class="bg-surface px-5 py-4"><dt class="kpi-label">{{ label }}</dt><dd class="kpi-value mt-2 text-h2">{{ value }}</dd></div>
+  {% endfor %}
+</dl>
+{% if ds.description %}<p class="mt-4 text-muted" data-ds-desc>{{ ds.description }}</p>{% endif %}
+
+<div class="mt-8 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
+  <section data-reveal-scroll>
+    <h2 class="section-title mb-3">Column profile</h2>
+    <div class="table-wrap">
+      <table class="data-table table-stack">
+        <thead><tr><th>Column</th><th>Type</th><th>Missing</th><th>Unique</th><th>Summary</th></tr></thead>
+        <tbody>
+        {% for c in profile.column_profiles %}
+          <tr>
+            <td data-label="Column" class="font-medium">{{ c.name }}</td>
+            <td data-label="Type"><span class="badge {{ 'badge-t1' if 'mean' in c else 'badge-neutral' }}">{{ c.dtype }}</span></td>
+            <td data-label="Missing" class="min-w-[7rem]"><span class="font-mono">{{ c.missing_pct }}%</span>{{ meter(c.missing_pct / 100, 'warning') }}</td>
+            <td data-label="Unique" class="font-mono">{{ c.unique|num }}</td>
+            <td data-label="Summary" class="text-caption text-muted">
+              {% if 'mean' in c %}μ {{ c.mean }} · σ {{ c.std }} · [{{ c.min }}, {{ c.max }}]
+              {% else %}{% for k, v in c.top_values.items() %}{{ k|truncate(18, True, '…') }} ({{ v }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section data-reveal-scroll>
+    <h2 class="section-title mb-3">Try a question</h2>
+    {% set numeric = profile.column_profiles|selectattr('mean', 'defined')|map(attribute='name')|list %}
+    {% set categorical = profile.column_profiles|rejectattr('mean', 'defined')|map(attribute='name')|list %}
+    <ul class="space-y-2">
+      {% set prompts = ['Analyze this dataset and identify the key drivers' ~ (' of ' ~ categorical[-1] if categorical else ''), 'Find anomalies in the dataset', 'Segment the records into clusters'] %}
+      {% if numeric and categorical %}{% set prompts = prompts + ['What is the average ' ~ numeric[0] ~ ' by ' ~ categorical[0] ~ '?'] %}{% endif %}
+      {% for p in prompts %}
+      <li><a href="{{ url_for('tasks.console', dataset=ds.id, q=p) }}" class="card card-hover flex items-center gap-3 p-3.5 text-label"><span class="flex-1">{{ p }}</span>{{ icon('arrow-right', 'h-4 w-4 text-subtle') }}</a></li>
+      {% endfor %}
+    </ul>
+    <h2 class="section-title mb-3 mt-8">Tasks using this dataset</h2>
+    {% if tasks %}<ul class="card divide-y divide-line">{% for t in tasks %}<li class="flex items-center gap-3 px-4 py-3"><a href="{{ url_for('tasks.detail', task_id=t.id) }}" class="min-w-0 flex-1 truncate text-label hover:text-primary">{{ t.title }}</a>{{ status_badge(t.status) }}</li>{% endfor %}</ul>
+    {% else %}<p class="text-label text-muted">None yet.</p>{% endif %}
+  </section>
+</div>
+
+<section class="mt-8" data-reveal-scroll>
+  <h2 class="section-title mb-3">Preview · first {{ preview.rows|length }} rows</h2>
+  <div class="table-wrap max-h-[28rem] overflow-auto" data-lenis-prevent>
+    <table class="data-table whitespace-nowrap text-caption">
+      <thead><tr>{% for c in preview.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in preview.rows %}<tr>{% for v in r %}<td class="font-mono">{{ '∅' if v is none else v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+
+<div class="modal-root" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+  <div class="modal-backdrop" data-modal-close></div>
+  <form class="modal-panel space-y-5" data-modal-panel id="edit-form" data-id="{{ ds.id }}" novalidate>
+    <h2 id="edit-title" class="text-h3">Edit dataset</h2>
+    <div class="field"><label class="label" for="edit-name">Name</label><input id="edit-name" name="name" class="input" maxlength="160" value="{{ ds.name }}" required><p class="field-error" data-error-for="name" role="alert"></p></div>
+    <div class="field"><label class="label" for="edit-desc">Description</label><textarea id="edit-desc" name="description" class="textarea" maxlength="2000">{{ ds.description }}</textarea></div>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" data-modal-close>Cancel</button><button class="btn btn-primary" type="submit">Save changes</button></div>
+  </form>
+</div>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/datasets.js') }}"></script>{% endblock %}

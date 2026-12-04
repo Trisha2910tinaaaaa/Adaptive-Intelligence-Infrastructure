@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import tier_badge, status_badge, policy_badge, empty_state, page_header, pagination_nav %}
+{% block title %}Task history{% endblock %}
+{% block page_id %}tasks{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Task history</span>{% endblock %}
+{% block content %}
+{% call page_header('Task history', 'Every routed task with its decision trace and evaluation. Search, filter and export.', 'Workspace') %}
+  <a href="{{ url_for('tasks.export_csv', **args.to_dict()) }}" class="btn btn-secondary" data-no-transition>{{ icon('download') }} Export CSV</a>
+  <a href="{{ url_for('tasks.console') }}" class="btn btn-primary">{{ icon('plus') }} New task</a>
+{% endcall %}
+
+<form method="get" class="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,1fr)]" id="task-filters" role="search" data-reveal>
+  <label class="relative">
+    <span class="sr-only">Search tasks</span>
+    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle">{{ icon('search') }}</span>
+    <input type="search" name="q" value="{{ args.get('q', '') }}" class="input pl-9" placeholder="Search title, text or intent…" autocomplete="off">
+  </label>
+  <label><span class="sr-only">Status</span>
+    <select name="status" class="select"><option value="">All statuses</option>{% for s in statuses %}<option value="{{ s }}" {% if args.get('status') == s %}selected{% endif %}>{{ s|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Policy</span>
+    <select name="policy" class="select"><option value="">All policies</option>{% for p in policies %}<option value="{{ p }}" {% if args.get('policy') == p %}selected{% endif %}>{{ {'adaptive': 'Adaptive', 'fixed': 'Fixed rules', 'always_llm': 'Always LLM'}[p] }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Domain</span>
+    <select name="domain" class="select"><option value="">All domains</option>{% for d in domains %}<option value="{{ d }}" {% if args.get('domain') == d %}selected{% endif %}>{{ d|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
+  <label><span class="sr-only">Sort</span>
+    <select name="sort" class="select">{% for v, l in [('newest', 'Newest first'), ('oldest', 'Oldest first'), ('slowest', 'Slowest first'), ('costliest', 'Most expensive')] %}<option value="{{ v }}" {% if args.get('sort', 'newest') == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <label class="flex items-center gap-2 px-1 text-label text-muted sm:col-span-2 lg:col-span-5"><input type="checkbox" name="include_experiments" value="1" class="checkbox" {% if args.get('include_experiments') %}checked{% endif %}> Include experiment runs</label>
+  <noscript><button class="btn btn-secondary">Apply</button></noscript>
+</form>
+
+{% if tasks %}
+<div class="table-wrap" data-reveal>
+  <table class="data-table table-stack">
+    <thead><tr><th>Task</th><th>Policy</th><th>Steps</th><th>Highest tier</th><th>Quality</th><th>Latency</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+      {% set tiers = t.subtasks|selectattr('capability')|map(attribute='capability.tier')|list %}
+      <tr data-row="{{ t.id }}">
+        <td data-label="Task" class="max-w-[26rem]">
+          <a href="{{ url_for('tasks.detail', task_id=t.id) }}" class="block truncate font-medium hover:text-primary">{{ t.title }}</a>
+          <span class="text-caption text-subtle">#{{ t.id }} · {{ t.intent }} · {{ t.created_at|ago }}{% if t.dataset %} · {{ t.dataset.name }}{% endif %}</span>
+        </td>
+        <td data-label="Policy">{{ policy_badge(t.policy) }}</td>
+        <td data-label="Steps" class="font-mono">{{ t.subtasks|length }}</td>
+        <td data-label="Highest tier">{{ tier_badge(tiers|max if tiers else none) }}</td>
+        <td data-label="Quality" class="font-mono">{{ '%.2f'|format(t.evaluation.quality) if t.evaluation else '-' }}</td>
+        <td data-label="Latency" class="font-mono">{{ (t.total_latency_ms or 0)|num(0) }} ms</td>
+        <td data-label="Status">{{ status_badge(t.status) }}</td>
+        <td class="text-right">
+          {% if not t.experiment_run_id %}
+          <button class="btn btn-ghost btn-icon-only text-subtle hover:text-danger" data-delete-task="{{ t.id }}" aria-label="Delete task #{{ t.id }}">{{ icon('trash') }}</button>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ pagination_nav(pagination, 'tasks.index', args) }}
+{% elif args.get('q') or args.get('status') or args.get('policy') or args.get('domain') %}
+  {{ empty_state('search', 'No matching tasks', 'Try a different search term or clear the filters.', url_for('tasks.index'), 'Clear filters') }}
+{% else %}
+  {{ empty_state('list', 'No tasks yet', 'Run your first task to see routing decisions, evaluations and costs here.', url_for('tasks.console'), 'Run a task') }}
+{% endif %}
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/tasks.js') }}"></script>{% endblock %}

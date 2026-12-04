@@ -1,0 +1,120 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header, empty_state %}
+{% block title %}Prompt optimizer{% endblock %}
+{% block page_id %}optimizer{% endblock %}
+{% block vendor_scripts %}<script src="{{ asset('vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Prompt optimizer</span>{% endblock %}
+{% block content %}
+{% call page_header('Prompt optimizer', 'Directive-preserving prompt rewriting from the base paper: fewer tokens, same intent, starting with an action verb.', 'Research · Base paper') %}
+  <span class="badge badge-t2"><span class="dot"></span>{{ optimizer.method }} · {{ optimizer.tokenizer }}</span>
+{% endcall %}
+
+{% if optimizer.method == 'rule-based' %}
+<div class="alert alert-info mb-6" data-reveal>{{ icon('info', 'mt-0.5 h-4 w-4 shrink-0 text-primary') }}
+  <div><p class="font-medium">Running the rule-based fallback, not the paper's fine-tuned Flan-T5.</p>
+  <p class="text-muted">The PromptRewrite-1200 dataset and trained weights were not supplied. Train a checkpoint with <code class="kbd">scripts/train_prompt_optimizer.py</code> and set <code class="kbd">PROMPT_OPTIMIZER_MODEL</code>. Scores below are measurements of this installation, not the paper's reported results.{% if optimizer.load_error %} Model load error: {{ optimizer.load_error }}{% endif %}</p></div>
+</div>
+{% endif %}
+
+<div class="tabs mb-5 w-fit" role="tablist" data-tabs aria-label="Optimizer modes" data-reveal>
+  <button class="tab" role="tab" id="tab-single" aria-controls="panel-single" aria-selected="true">Single prompt</button>
+  <button class="tab" role="tab" id="tab-batch" aria-controls="panel-batch" aria-selected="false">Batch evaluation</button>
+  <button class="tab" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false">History</button>
+</div>
+
+{# ---------------------------------------------------------------- single #}
+<div id="panel-single" role="tabpanel" aria-labelledby="tab-single">
+  <div class="grid gap-6 xl:grid-cols-2">
+    <form id="opt-form" class="card card-pad space-y-5" novalidate data-reveal>
+      <div class="field">
+        <label class="label" for="prompt">Verbose prompt</label>
+        <textarea id="prompt" name="prompt" class="textarea min-h-[11rem]" maxlength="6000" placeholder="Hi! I hope you're well. I was wondering if you could please help me understand how a hash map handles collisions? Thanks so much!"></textarea>
+        <p class="field-error" data-error-for="prompt" role="alert"></p>
+      </div>
+      <label class="flex items-center justify-between gap-4 {{ 'opacity-50' if not llm.available }}">
+        <span><span class="block text-label">Response-level consistency (Algorithm 1)</span>
+          <span class="block text-caption text-muted">{% if llm.available %}Send P and P′ to {{ llm.model }} and compare the answers (S &gt; threshold). Uses 2 LLM calls.{% else %}Requires an LLM ({{ llm.reason }}).{% endif %}</span></span>
+        <span class="relative"><input type="checkbox" name="check_consistency" class="peer sr-only" {% if not llm.available %}disabled{% endif %}><span class="switch"></span></span>
+      </label>
+      <button type="submit" class="btn btn-primary w-full" id="opt-btn">{{ icon('spark') }} Optimise prompt</button>
+    </form>
+
+    <section id="opt-result" aria-live="polite">
+      <div class="empty-state h-full" id="opt-empty" data-reveal>
+        <div class="empty-icon">{{ icon('spark', 'h-5 w-5') }}</div>
+        <h3 class="text-h3">Your optimised prompt appears here</h3>
+        <p class="mt-1 max-w-sm text-label text-muted">With TRR (Eq. 2), ROUGE-L, BLEU, semantic similarity and an Eq. 3 cost-savings estimate.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+{# ---------------------------------------------------------------- batch #}
+<div id="panel-batch" role="tabpanel" aria-labelledby="tab-batch" hidden>
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+    <form id="batch-form" class="card card-pad h-fit space-y-5" novalidate>
+      <div>
+        <p class="section-title">Evaluate a prompt set</p>
+        <p class="mt-1 text-label text-muted">CSV with a <code class="kbd">verbose</code> column. Optional <code class="kbd">concise</code> (reference) and <code class="kbd">domain</code> columns give Table I/II-style results.</p>
+      </div>
+      <div class="field">
+        <label for="batch-file" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface-2/40 px-6 py-10 text-center transition-colors hover:border-primary/50" data-dropzone>
+          <span class="empty-icon">{{ icon('upload', 'h-5 w-5') }}</span>
+          <span class="text-label font-medium" data-file-label>Drop a CSV here or click to browse</span>
+          <span class="mt-1 text-caption text-subtle">Max 10 MB · first N rows (setting) are processed</span>
+        </label>
+        <input id="batch-file" name="file" type="file" accept=".csv,text/csv" class="sr-only">
+        <p class="field-error" data-error-for="file" role="alert"></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary flex-1" id="batch-btn">{{ icon('flask') }} Run batch evaluation</button>
+        <a href="{{ url_for('optimizer.sample_csv') }}" class="btn btn-secondary" data-no-transition>{{ icon('download') }} Format example</a>
+      </div>
+      {% if batches %}
+      <div class="border-t border-line pt-4">
+        <p class="eyebrow mb-2">Previous batches</p>
+        <ul class="space-y-1" id="batch-list">
+          {% for b in batches %}
+          <li class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-label hover:bg-surface-2/60" data-batch-row="{{ b.id }}">
+            <button class="min-w-0 flex-1 truncate text-left hover:text-primary" data-load-batch="{{ b.id }}">{{ b.filename }}</button>
+            <span class="font-mono text-caption text-subtle">{{ b.n_rows }} rows · {{ b.summary.trr_mean }}%</span>
+            <a href="{{ url_for('optimizer.batch_csv', batch_id=b.id) }}" class="btn btn-ghost btn-icon-only" aria-label="Download results CSV" data-no-transition>{{ icon('download') }}</a>
+            <button class="btn btn-ghost btn-icon-only text-subtle hover:text-danger" data-delete-batch="{{ b.id }}" aria-label="Delete batch">{{ icon('trash') }}</button>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </form>
+    <section id="batch-result" aria-live="polite">
+      <div class="empty-state h-full"><div class="empty-icon">{{ icon('flask', 'h-5 w-5') }}</div><h3 class="text-h3">No batch selected</h3><p class="mt-1 max-w-sm text-label text-muted">Upload a CSV or open a previous batch to see aggregate metrics and per-domain token reduction.</p></div>
+    </section>
+  </div>
+</div>
+
+{# ---------------------------------------------------------------- history #}
+<div id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+  {% if history %}
+  <div class="table-wrap">
+    <table class="data-table table-stack">
+      <thead><tr><th>Original → optimised</th><th>Tokens</th><th>TRR</th><th>ROUGE-L</th><th>Similarity</th><th>Method</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr data-history-row="{{ h.id }}">
+          <td data-label="Prompt" class="max-w-[28rem]"><p class="truncate text-muted">{{ h.original }}</p><p class="truncate font-medium">{{ h.optimized }}</p></td>
+          <td data-label="Tokens" class="font-mono">{{ h.original_tokens }} → {{ h.optimized_tokens }}</td>
+          <td data-label="TRR" class="font-mono text-t0">{{ '%.1f'|format(h.trr) }}%</td>
+          <td data-label="ROUGE-L" class="font-mono">{{ '%.3f'|format(h.rouge_l) }}</td>
+          <td data-label="Similarity" class="font-mono" title="{{ h.similarity_metric }}">{{ '%.3f'|format(h.similarity) }}</td>
+          <td data-label="Method"><span class="badge badge-t2">{{ h.method }}</span></td>
+          <td class="text-right"><button class="btn btn-ghost btn-icon-only text-subtle hover:text-danger" data-delete-history="{{ h.id }}" aria-label="Delete">{{ icon('trash') }}</button></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}{{ empty_state('spark', 'No optimisations yet', 'Optimised prompts are saved here with their metrics.') }}{% endif %}
+</div>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/optimizer.js') }}"></script>{% endblock %}

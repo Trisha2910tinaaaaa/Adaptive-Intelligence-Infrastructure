@@ -1,0 +1,90 @@
+{
+  "_note": "Engineering seed examples written for this project to bootstrap the TF-IDF + logistic-regression intent classifier. They are not research data. Users extend them through intent corrections in the UI (source=feedback).",
+  "calculate": [
+    "What is 245 * 18?", "Calculate 15% of 2400", "compute (34 + 66) / 4", "what's 2 to the power of 10",
+    "square root of 1764", "Add 1250 and 3475", "How much is 18 percent of 560?", "evaluate 3.5 * (12 - 4.25)",
+    "multiply 48 by 12", "Divide 9000 by 36", "find 7 factorial plus 15", "log of 1000"
+  ],
+  "convert_units": [
+    "Convert 5 km to miles", "how many pounds is 72 kg", "convert 100 fahrenheit to celsius", "5 feet in meters",
+    "how many MB are in 3.5 GB", "convert 90 minutes to hours", "change 2 litres into millilitres", "what is 60 mph in km/h",
+    "convert 12 inches to cm", "how many ounces in 2 pounds", "express 250 grams in kilograms", "convert 1 week to hours"
+  ],
+  "datetime": [
+    "How many days between 2024-01-15 and 2024-03-01?", "What day of the week is 2025-12-25?", "add 45 days to 2024-06-01",
+    "what date is 90 days after 2025-01-01", "number of weeks from 2024-02-01 to 2024-12-31", "subtract 10 days from 2024-03-05",
+    "which weekday was 2000-01-01", "days until 2026-12-31 from 2026-10-07", "date 3 weeks before 2025-05-20",
+    "how many days are there between 2023-07-04 and 2024-07-04"
+  ],
+  "statistics": [
+    "Find the mean and median of 12, 15, 22, 9, 30", "standard deviation of 4 8 15 16 23 42", "average of these numbers: 70, 85, 90, 65",
+    "what is the variance of 2, 4, 4, 4, 5, 5, 7, 9", "give summary statistics for 10, 20, 35, 40, 55", "max and min of 3, 99, 27, 14",
+    "compute the range of 5, 18, 2, 44", "sum of 120, 340, 560, 780", "median of 1 3 3 6 7 8 9", "mode of 2, 2, 3, 5, 5, 5, 8"
+  ],
+  "transform_text": [
+    "Convert this to uppercase: \"hello world\"", "count the words in: the quick brown fox jumps", "reverse the text 'stressed desserts'",
+    "sort these words alphabetically: pear, apple, mango", "remove duplicate lines from the text", "extract all email addresses from: contact a@x.com or b@y.org",
+    "make this title case: adaptive intelligence infrastructure", "lowercase the following: SHOUTING TEXT", "how many characters are in 'flask framework'",
+    "extract the numbers from: order 66 shipped 12 items", "slugify 'Adaptive Routing Report 2026'", "remove punctuation from: hello, world!!"
+  ],
+  "profile_data": [
+    "Profile the dataset", "describe the uploaded data", "give me an overview of this dataset", "what columns does the data have",
+    "show missing values in the dataset", "summarize the dataset structure", "explore the data", "data quality report for the file",
+    "how many rows and columns are in the dataset", "check the data types of each column"
+  ],
+  "query_data": [
+    "What is the average monthly_charges by contract?", "total revenue by region", "count rows grouped by churn", "maximum salary in the dataset",
+    "show the top 5 customers by spend", "mean tenure for each payment method", "sum of sales per month", "how many records have churn yes",
+    "minimum price by category", "average age of customers", "median income by city", "distribution of the status column"
+  ],
+  "detect_anomalies": [
+    "Find anomalies in the dataset", "detect outliers in the data", "which records look unusual", "identify abnormal transactions",
+    "spot outliers in these values: 10, 12, 11, 13, 95, 12, 11", "flag suspicious rows", "are there any anomalous readings",
+    "run anomaly detection on the sensor data", "find fraud-like patterns in the transactions", "detect unusual spikes"
+  ],
+  "cluster_data": [
+    "Cluster the customers into segments", "group similar records together", "segment the dataset", "find natural groups in the data",
+    "customer segmentation using the uploaded file", "run k-means clustering", "identify customer personas from the data",
+    "partition the rows into clusters", "discover segments of users", "group products by similarity"
+  ],
+  "forecast": [
+    "Forecast the next 3 values of 120, 135, 150, 160, 178", "predict next month's sales from this trend: 10, 12, 15, 18",
+    "project the trend forward 5 periods", "what will revenue be next quarter given 200, 220, 245, 260", "extrapolate the series 3, 6, 9, 12",
+    "forecast demand for the next 4 weeks", "estimate the next value in the sequence 2, 4, 8, 16", "trend analysis and forecast of monthly users"
+  ],
+  "predict": [
+    "Predict churn from the customer dataset", "what drives churn", "build a model to predict price", "which features influence the target",
+    "train a classifier on the data to predict default", "identify the key drivers of customer attrition", "model the factors affecting sales",
+    "predict whether a customer will leave", "feature importance for predicting income", "what factors predict the outcome column"
+  ],
+  "summarize": [
+    "Summarize this article: ...", "give me a short summary of the following text", "tl;dr of this passage", "condense this report into 3 sentences",
+    "summarise the meeting notes below", "brief summary of the paragraph", "shorten this text while keeping the key points", "what is the gist of this document"
+  ],
+  "extract_keywords": [
+    "Extract keywords from this text", "what are the main topics in the passage", "list the key terms in the following abstract",
+    "pull out important phrases from the document", "identify the keywords of this paragraph", "tag this article with key topics",
+    "top keywords in the review text", "keyphrase extraction for the description"
+  ],
+  "optimize_prompt": [
+    "Optimize this prompt: Hi, could you please write me a short poem about the sea? Thanks!", "make this prompt shorter without changing its meaning",
+    "compress the following prompt", "rewrite this prompt to use fewer tokens", "reduce the token count of my prompt",
+    "turn this verbose request into a concise command", "shorten my LLM prompt", "prompt compression for the text below"
+  ],
+  "explain": [
+    "Explain why churn increased", "why did the anomalies occur", "explain the results above", "interpret these findings for a manager",
+    "explain how gradient descent works", "describe the causes of the drop in sales", "what do these results mean", "explain the difference between TCP and UDP",
+    "give reasons for the trend", "justify the recommendation based on the analysis", "explain the concept of recursion", "analyze why performance degraded"
+  ],
+  "generate": [
+    "Write a poem about the ocean", "draft an email to my manager asking for leave", "write a python function to reverse a linked list",
+    "create a marketing slogan for a coffee brand", "generate a SQL query to find duplicate emails", "compose a short story about a robot",
+    "write a cover letter for a data analyst role", "create a lesson plan on photosynthesis", "design a REST API for a library system",
+    "write unit tests for a login function", "draft a product description for wireless earbuds", "generate interview questions for a backend engineer"
+  ],
+  "answer_question": [
+    "Who wrote Pride and Prejudice?", "what is the capital of Australia", "when did World War II end", "who invented the telephone",
+    "what is the boiling point of water at sea level", "which planet is the largest", "what does HTTP stand for", "how tall is Mount Everest",
+    "what is photosynthesis", "who is the author of the transformer paper"
+  ]
+}

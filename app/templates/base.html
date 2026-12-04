@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="Adaptive Intelligence Infrastructure - resource-aware orchestration, routing and evaluation of AI workflows.">
+  <title>{% block title %}AII{% endblock %} · Adaptive Intelligence Infrastructure</title>
+  <link rel="icon" href="{{ asset('images/logo.svg') }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+  <script src="{{ asset('js/boot.js') }}"></script>
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
+  <div class="page-transition" aria-hidden="true"></div>
+  {% block body %}{% endblock %}
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  {% include "components/confirm_modal.html" %}
+  <script type="application/json" id="flash-data">{{ get_flashed_messages(with_categories=true)|tojson }}</script>
+
+  <script src="{{ asset('vendor/gsap.min.js') }}"></script>
+  <script src="{{ asset('vendor/ScrollTrigger.min.js') }}"></script>
+  <script src="{{ asset('vendor/lenis.min.js') }}"></script>
+  {% block vendor_scripts %}{% endblock %}
+  <script type="module" src="{{ asset('js/main.js') }}"></script>
+  {% block page_scripts %}{% endblock %}
+</body>
+</html>

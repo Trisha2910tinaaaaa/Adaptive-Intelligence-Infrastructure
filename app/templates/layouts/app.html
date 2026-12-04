@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block body_class %}min-h-screen{% endblock %}
+{% block body %}
+<div class="flex min-h-screen">
+  {# ---------------- Sidebar (drawer on mobile) ---------------- #}
+  <div class="fixed inset-0 z-40 hidden bg-black/50 backdrop-blur-sm lg:hidden" data-sidebar-backdrop></div>
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 flex w-[272px] -translate-x-full flex-col border-r border-line bg-surface transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0"
+         aria-label="Primary">
+    <div class="flex h-16 items-center gap-3 px-5">
+      <a href="{{ url_for('dashboard.index') }}" class="flex items-center gap-2.5" aria-label="AII dashboard">
+        <img src="{{ asset('images/logo.svg') }}" alt="" class="h-8 w-8">
+        <span class="leading-tight">
+          <span class="block text-label font-semibold text-ink">Adaptive</span>
+          <span class="block font-mono text-[0.625rem] uppercase tracking-[0.14em] text-subtle">Intelligence Infra</span>
+        </span>
+      </a>
+      <button class="btn btn-ghost btn-icon-only ml-auto lg:hidden" data-sidebar-close aria-label="Close navigation">{{ icon('x') }}</button>
+    </div>
+    <nav class="flex-1 overflow-y-auto px-4 pb-6" data-lenis-prevent>
+      {% for section, items in nav_sections %}
+        <p class="nav-section">{{ section }}</p>
+        <ul class="space-y-0.5">
+          {% for ep, label, ic in items %}
+            {% set active = endpoint == ep or (ep == 'tasks.index' and endpoint == 'tasks.detail') or (endpoint.split('.')[0] == ep.split('.')[0] and ep.split('.')[0] in ('experiments', 'datasets')) %}
+            <li>
+              <a href="{{ url_for(ep) }}" class="nav-link" {% if active %}aria-current="page"{% endif %}>
+                {{ icon(ic, 'h-[18px] w-[18px]') }} <span>{{ label }}</span>
+                {% if ep == 'approvals.index' and pending_approvals %}<span class="badge badge-warning ml-auto px-2 py-0">{{ pending_approvals }}</span>{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+      <p class="nav-section">Learn</p>
+      <a href="{{ url_for('main.architecture') }}" class="nav-link">{{ icon('book', 'h-[18px] w-[18px]') }} <span>Architecture</span></a>
+    </nav>
+    <div class="border-t border-line p-4">
+      <div class="flex items-center gap-3">
+        <div class="grid h-9 w-9 place-items-center rounded-full bg-primary/15 font-mono text-caption font-medium text-primary">{{ current_user.initials }}</div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-label font-medium">{{ current_user.name }}</p>
+          <p class="truncate text-caption text-subtle">{{ current_user.role|capitalize }}</p>
+        </div>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-ghost btn-icon-only" aria-label="Sign out" title="Sign out">{{ icon('logout') }}</button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  {# ---------------- Main column ---------------- #}
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur-xl" data-app-topbar>
+      <div class="container-app flex h-16 items-center gap-3">
+        <button class="btn btn-ghost btn-icon-only lg:hidden" data-sidebar-open aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">{{ icon('menu', 'h-5 w-5') }}</button>
+        <nav class="breadcrumbs min-w-0" aria-label="Breadcrumb">
+          <a href="{{ url_for('dashboard.index') }}">Workspace</a>
+          {% block breadcrumbs %}{% endblock %}
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          <a href="{{ url_for('tasks.console') }}" class="btn btn-primary btn-sm hidden sm:inline-flex">{{ icon('play', 'h-3.5 w-3.5') }} Run task</a>
+          <button class="btn btn-ghost btn-icon-only" data-theme-toggle aria-label="Toggle colour theme">
+            <span class="hidden dark:inline">{{ icon('sun') }}</span><span class="dark:hidden">{{ icon('moon') }}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="container-app flex-1 py-8 sm:py-10" data-page="{% block page_id %}{% endblock %}">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

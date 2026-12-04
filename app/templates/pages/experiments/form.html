@@ -1,0 +1,65 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header %}
+{% block title %}{{ 'Edit experiment' if exp else 'New experiment' }}{% endblock %}
+{% block page_id %}experiment-form{% endblock %}
+{% block breadcrumbs %}<span>/</span><a href="{{ url_for('experiments.index') }}">Experiments</a><span>/</span><span class="text-ink">{{ 'Edit' if exp else 'New' }}</span>{% endblock %}
+{% block content %}
+{% call page_header('Edit experiment' if exp else 'Design an experiment', 'Each benchmark task runs once per selected variant and repeat. Optional expected answers enable correctness scoring.', 'Research evaluation') %}{% endcall %}
+{% if not llm.available %}<p class="alert alert-warning mb-6" data-reveal>{{ icon('info', 'mt-0.5 h-4 w-4 shrink-0 text-warning') }} No LLM is configured, so Baseline A cannot call an LLM and will fall back to the strongest available method. Results are labelled accordingly.</p>{% endif %}
+
+<form id="exp-form" class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]" novalidate data-exp-id="{{ exp.id if exp else '' }}">
+  <div class="space-y-6">
+    <section class="card card-pad space-y-5" data-reveal>
+      <div class="field"><label class="label" for="exp-name">Name</label><input id="exp-name" name="name" class="input" maxlength="160" placeholder="e.g. Adaptive vs baselines on arithmetic + data tasks"><p class="field-error" data-error-for="name"></p></div>
+      <div class="field"><label class="label" for="exp-desc">Description / hypothesis</label><textarea id="exp-desc" name="description" class="textarea min-h-[5rem]" maxlength="2000"></textarea></div>
+    </section>
+    <section class="card card-pad" data-reveal>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 class="section-title">Benchmark tasks</h2><p class="text-caption text-muted">Up to 50. One task per row. Paste several lines at once into the bulk box.</p></div>
+        <button type="button" class="btn btn-secondary btn-sm" id="add-task">{{ icon('plus') }} Add task</button>
+      </div>
+      <ol id="task-rows" class="mt-4 space-y-3"></ol>
+      <p class="field-error mt-2" data-error-for="tasks"></p>
+      <details class="mt-4 rounded-xl border border-line bg-surface-2/40 p-4">
+        <summary class="cursor-pointer text-label font-medium">Bulk add</summary>
+        <textarea id="bulk" class="textarea mt-3 min-h-[6rem] text-caption" placeholder="One task per line. Optionally add an expected answer after ' => ', e.g.&#10;What is 12 * 7? => 84"></textarea>
+        <button type="button" class="btn btn-secondary btn-sm mt-2" id="bulk-add">Add lines</button>
+      </details>
+    </section>
+  </div>
+  <aside class="space-y-6 xl:sticky xl:top-24 xl:self-start">
+    <section class="card card-pad" data-reveal>
+      <h2 class="section-title">Variants</h2>
+      <div class="mt-3 space-y-2" id="variants">
+        {% for key, label in variants.items() %}
+        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2.5 transition-colors hover:bg-surface-2/60">
+          <input type="checkbox" name="variants" value="{{ key }}" class="checkbox" {% if key in ('always_llm', 'fixed', 'adaptive') %}checked{% endif %}>
+          <span class="text-label">{{ label }}</span></label>
+        {% endfor %}
+      </div>
+      <p class="field-error mt-2" data-error-for="variants"></p>
+      <div class="field mt-5"><label class="label" for="repeats">Repeats</label><input id="repeats" name="repeats" type="number" min="1" max="5" value="1" class="input"><p class="hint">Repeats reveal cache and feedback effects over time.</p><p class="field-error" data-error-for="repeats"></p></div>
+      <p class="mt-4 rounded-xl bg-surface-2/60 px-3 py-2 font-mono text-caption text-muted" data-run-count>0 runs</p>
+      <button type="submit" class="btn btn-primary mt-4 w-full">{{ icon('check') }} {{ 'Save changes' if exp else 'Create experiment' }}</button>
+    </section>
+  </aside>
+</form>
+<template id="task-row-tpl">
+  <li class="rounded-xl border border-line p-3" data-task-row>
+    <div class="flex items-start gap-2">
+      <span class="mt-2.5 w-6 shrink-0 text-right font-mono text-caption text-subtle" data-index></span>
+      <div class="grid flex-1 gap-2 md:grid-cols-[1fr_12rem]">
+        <textarea class="textarea min-h-[3rem] text-label" data-f="input_text" placeholder="Task text" maxlength="4000" aria-label="Task text"></textarea>
+        <div class="space-y-2">
+          <input class="input py-2 text-caption" data-f="expected_output" placeholder="Expected answer (optional)" aria-label="Expected answer">
+          <select class="select py-2 text-caption" data-f="dataset_id" aria-label="Dataset"><option value="">No dataset</option></select>
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-icon-only text-subtle hover:text-danger" data-remove aria-label="Remove task">{{ icon('x') }}</button>
+    </div>
+  </li>
+</template>
+<script type="application/json" id="exp-data">{{ {'initial': initial, 'datasets': datasets}|tojson }}</script>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/experiment_form.js') }}"></script>{% endblock %}

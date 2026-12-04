@@ -1,0 +1,9 @@
+# Optional: needed only to train / run the base paper's fine-tuned Flan-T5 prompt optimizer
+# and to compute BERTScore. The application works without these (rule-based fallback, TF-IDF similarity).
+-r requirements.txt
+torch>=2.2
+transformers>=4.44
+sentencepiece>=0.2
+accelerate>=0.33
+datasets>=2.20
+bert-score>=0.3.13

@@ -1,0 +1,75 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import page_header %}
+{% block title %}Run a task{% endblock %}
+{% block page_id %}console{% endblock %}
+{% block breadcrumbs %}<span>/</span><span class="text-ink">Run a task</span>{% endblock %}
+{% block content %}
+{% call page_header('Run a task', 'Describe a goal in natural language. AII analyses it, decomposes it, routes every step to the cheapest capable method and evaluates the result.', 'Console') %}{% endcall %}
+
+{% if not llm.available %}
+<div class="alert alert-warning mb-6" data-reveal role="status">
+  {{ icon('info', 'mt-0.5 h-4 w-4 shrink-0 text-warning') }}
+  <div><p class="font-medium">No LLM is configured ({{ llm.reason }}).</p>
+  <p class="text-muted">Deterministic, ML and small-model tiers work fully. Open-ended generation needs Gemini: set <code class="kbd">GEMINI_API_KEY</code> (and optional <code class="kbd">GEMINI_MODEL</code>) in <code class="kbd">.env</code>.</p></div>
+</div>
+{% endif %}
+
+<div class="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+  {# ------------------------------------------------------------- composer #}
+  <form id="task-form" class="card card-pad h-fit space-y-6 lg:sticky lg:top-24" novalidate data-reveal>
+    <div class="field">
+      <div class="flex items-end justify-between"><label class="label" for="input_text">Task</label><span class="font-mono text-caption text-subtle" data-counter>0 / 8000</span></div>
+      <textarea id="input_text" name="input_text" class="textarea min-h-[9rem]" maxlength="8000" placeholder="e.g. Convert 5 km to miles, then calculate 18% of 2400. Finally tell me what day 2026-12-25 is." required>{{ prefill }}</textarea>
+      <p class="field-error" data-error-for="input_text" role="alert"></p>
+      <div class="mt-3 flex flex-wrap gap-1.5" aria-label="Examples">
+        {% for ex in ['What is 15% of 2400 plus 37?', 'Find the mean and standard deviation of 4, 8, 15, 16, 23, 42', 'Forecast the next 3 values of 120, 135, 150, 160, 178', 'Optimize this prompt: "Hi! Could you please write me a short poem about the sea? Thanks!"', 'How many days between 2026-01-01 and 2026-10-07?'] %}
+        <button type="button" class="badge badge-neutral transition-colors hover:border-primary/40 hover:text-ink" data-example="{{ ex }}">{{ ex|truncate(42, True, '…') }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="label" for="dataset_id">Dataset <span class="font-normal text-subtle">(optional)</span></label>
+      <select id="dataset_id" name="dataset_id" class="select">
+        <option value="">No dataset</option>
+        {% for d in datasets %}<option value="{{ d.id }}" {% if preselect == d.id %}selected{% endif %}>{{ d.name }} · {{ d.n_rows|num }} rows</option>{% endfor %}
+      </select>
+      <p class="hint">{% if datasets %}Dataset tasks such as "Analyze this dataset and identify why churn increased" expand into a multi-step plan.{% else %}<a class="text-primary hover:underline" href="{{ url_for('datasets.index') }}">Upload a CSV</a> to unlock dataset analysis.{% endif %}</p>
+    </div>
+
+    <div class="alert alert-info flex-col gap-1.5 p-4">
+      <div class="flex w-full items-center justify-between gap-2">
+        <p class="eyebrow text-primary">Automatic dynamic routing</p>
+        <span class="badge badge-primary">Auto</span>
+      </div>
+      <p class="text-caption font-normal text-muted">AII analyses task complexity and dynamically chooses between deterministic tools (T0), classical ML (T1), small models (T2) and Gemini LLM (T3) — with semantic caching, confidence escalation and feedback enabled automatically.</p>
+    </div>
+
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <button type="button" id="preview-btn" class="btn btn-secondary sm:flex-1">{{ icon('branch') }} Preview plan</button>
+      <button type="submit" id="run-btn" class="btn btn-primary sm:flex-[1.4]">{{ icon('play', 'h-3.5 w-3.5') }} Run task <span class="kbd ml-1 hidden border-white/20 bg-white/10 text-white/80 sm:inline">Ctrl ↵</span></button>
+    </div>
+
+    <div id="query-output" class="border-t border-line pt-5" aria-live="polite" hidden></div>
+  </form>
+
+  {# ------------------------------------------------------------- results #}
+  <section id="result-panel" aria-live="polite" class="min-w-0 scroll-mt-24">
+    <div id="state-idle" class="card card-pad" data-reveal>
+      <p class="eyebrow">What happens when you run</p>
+      <ol class="mt-5 space-y-1" id="stage-list">
+        {% for ic, title, desc in [('target', 'Task analysis', 'Intent, domain and complexity'), ('branch', 'Decomposition', 'Subtasks + dependency DAG'), ('layers', 'Efficiency routing', 'Score every capable method'), ('zap', 'Execution', 'Parallel steps, escalation, fallbacks'), ('gauge', 'Evaluation', 'Quality, reliability, robustness, safety'), ('refresh', 'Feedback', 'Update routing statistics')] %}
+        <li class="flex items-center gap-4 rounded-xl px-3 py-3" data-stage="{{ loop.index0 }}">
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted transition-colors duration-300" data-stage-icon>{{ icon(ic) }}</span>
+          <span class="flex-1"><span class="block text-label font-medium">{{ title }}</span><span class="block text-caption text-muted">{{ desc }}</span></span>
+          <span class="h-4 w-4" data-stage-state></span>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+    <div id="state-result" hidden></div>
+  </section>
+</div>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/console.js') }}"></script>{% endblock %}

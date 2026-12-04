@@ -1,0 +1,131 @@
+{% extends "layouts/app.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import tier_badge, status_badge, policy_badge, empty_state, page_header %}
+{% block title %}Dashboard{% endblock %}
+{% block page_id %}dashboard{% endblock %}
+{% block vendor_scripts %}<script src="{{ asset('vendor/chart.umd.min.js') }}"></script>{% endblock %}
+{% block content %}
+{% set k = metrics.kpis %}
+{% call page_header('Hello, ' ~ current_user.name.split()[0], 'How your workloads were routed, what they cost and how well they performed.', 'Observability') %}
+  <button class="btn btn-secondary" data-refresh>{{ icon('refresh') }} Refresh</button>
+  <a href="{{ url_for('tasks.console') }}" class="btn btn-primary">{{ icon('play', 'h-3.5 w-3.5') }} Run a task</a>
+{% endcall %}
+
+{# System status strip #}
+<div class="mb-6 flex flex-wrap gap-2" data-reveal>
+  <span class="badge {{ 'badge-success' if llm.available else 'badge-warning' }}"><span class="dot"></span>LLM: {{ llm.model if llm.available else 'not configured' }}</span>
+  <span class="badge badge-t2"><span class="dot"></span>Prompt optimizer: {{ optimizer.method }}</span>
+  {% if k.pending_approvals %}<a href="{{ url_for('approvals.index') }}" class="badge badge-warning"><span class="dot dot-pulse"></span>{{ k.pending_approvals }} approval(s) pending</a>{% endif %}
+</div>
+
+{% if k.tasks == 0 %}
+  <div class="card card-pad sm:p-10" data-reveal>
+    <div class="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
+      <div>
+        <p class="eyebrow">Getting started</p>
+        <h2 class="mt-2 text-h1">Run your first task</h2>
+        <p class="mt-3 text-muted">The dashboard fills with measured data as you run tasks. Pick an example to see the router choose the cheapest capable method for each step.</p>
+        <a href="{{ url_for('tasks.console') }}" class="btn btn-primary mt-6">Open the console {{ icon('arrow-right', 'btn-icon h-4 w-4') }}</a>
+      </div>
+      <ul class="space-y-2">
+        {% for t, text in [(0, 'Convert 5 km to miles, then calculate 18% of 2400'), (0, 'How many days between 2026-01-01 and 2026-10-07?'), (1, 'Forecast the next 3 values of 120, 135, 150, 160, 178'), (2, 'Summarize this: ... (paste a paragraph)')] %}
+        <li><a href="{{ url_for('tasks.console', q=text) }}" class="card card-hover spotlight flex items-center gap-3 p-4 text-label">
+          <span class="h-8 w-1 rounded-full bg-t{{ t }}"></span><span class="flex-1">{{ text }}</span>{{ icon('arrow-right', 'h-4 w-4 text-subtle') }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+{% else %}
+  {# Primary KPIs #}
+  <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Key metrics">
+    <div class="card card-pad spotlight xl:col-span-1" data-reveal>
+      <div class="flex items-center justify-between"><p class="kpi-label">Resolved without an LLM</p>{{ icon('layers', 'h-4 w-4 text-subtle') }}</div>
+      <p class="kpi-value mt-3 text-t0">{% if k.non_llm_share is not none %}<span data-count="{{ (k.non_llm_share * 100)|round(1) }}" data-decimals="1" data-suffix="%">{{ (k.non_llm_share * 100)|round(1) }}%</span>{% else %}-{% endif %}</p>
+      <p class="mt-2 text-caption text-subtle">{{ k.subtasks_resolved }} completed subtasks across all tiers</p>
+    </div>
+    <div class="card card-pad spotlight" data-reveal>
+      <div class="flex items-center justify-between"><p class="kpi-label">Evaluation pass rate</p>{{ icon('target', 'h-4 w-4 text-subtle') }}</div>
+      <p class="kpi-value mt-3">{% if k.pass_rate is not none %}<span data-count="{{ (k.pass_rate * 100)|round(1) }}" data-decimals="1" data-suffix="%">{{ (k.pass_rate * 100)|round(1) }}%</span>{% else %}-{% endif %}</p>
+      <p class="mt-2 text-caption text-subtle">Mean quality {{ '%.2f'|format(k.avg_quality) if k.avg_quality is not none else '-' }}</p>
+    </div>
+    <div class="card card-pad spotlight" data-reveal>
+      <div class="flex items-center justify-between"><p class="kpi-label">Mean task latency</p>{{ icon('clock', 'h-4 w-4 text-subtle') }}</div>
+      <p class="kpi-value mt-3">{% if k.avg_latency_ms is not none %}<span data-count="{{ k.avg_latency_ms }}" data-decimals="0" data-suffix=" ms">{{ k.avg_latency_ms|num }} ms</span>{% else %}-{% endif %}</p>
+      <p class="mt-2 text-caption text-subtle">{{ k.tasks }} tasks · {{ k.completed }} completed</p>
+    </div>
+    <div class="card card-pad spotlight" data-reveal>
+      <div class="flex items-center justify-between"><p class="kpi-label">Measured LLM spend</p>{{ icon('coin', 'h-4 w-4 text-subtle') }}</div>
+      <p class="kpi-value mt-3">${{ '%.4f'|format(k.total_cost) }}</p>
+      <p class="mt-2 text-caption text-subtle">{{ k.llm_calls }} LLM calls · {{ k.cache_hits }} cache hits · {{ k.escalations }} escalations</p>
+    </div>
+  </section>
+
+  {# Charts #}
+  <section class="mt-4 grid gap-4 lg:grid-cols-3">
+    <div class="card card-pad lg:col-span-2" data-reveal-scroll>
+      <div class="flex items-center justify-between"><h2 class="section-title">Tasks over the last 14 days</h2><span class="font-mono text-caption text-subtle">daily</span></div>
+      <div class="mt-4 h-64"><canvas id="chart-series" aria-label="Tasks per day" role="img"></canvas></div>
+    </div>
+    <div class="card card-pad" data-reveal-scroll>
+      <h2 class="section-title">Where subtasks were executed</h2>
+      <div class="relative mt-4 h-44"><canvas id="chart-tiers" aria-label="Subtasks by tier" role="img"></canvas></div>
+      <ul class="mt-4 space-y-2">
+        {% for t in range(4) %}
+        <li class="flex items-center justify-between text-label"><span class="flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-sm bg-t{{ t }}"></span>{{ t|tier_name }}</span><span class="font-mono text-muted">{{ metrics.tiers.counts[t] }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="card card-pad" data-reveal-scroll>
+      <h2 class="section-title">Mean step latency by tier</h2>
+      <div class="mt-4 h-56"><canvas id="chart-latency" aria-label="Latency by tier" role="img"></canvas></div>
+    </div>
+    <div class="card card-pad lg:col-span-2" data-reveal-scroll>
+      <div class="flex items-center justify-between"><h2 class="section-title">Quality of the last 20 tasks</h2><span class="font-mono text-caption text-subtle">evaluator score</span></div>
+      <div class="mt-4 h-56"><canvas id="chart-quality" aria-label="Quality trend" role="img"></canvas></div>
+    </div>
+  </section>
+
+  {# Recent tasks + activity #}
+  <section class="mt-4 grid gap-4 xl:grid-cols-3">
+    <div class="xl:col-span-2" data-reveal-scroll>
+      <div class="mb-3 flex items-center justify-between"><h2 class="section-title">Recent tasks</h2><a href="{{ url_for('tasks.index') }}" class="btn btn-ghost btn-sm">View all {{ icon('arrow-right', 'btn-icon h-3.5 w-3.5') }}</a></div>
+      <div class="table-wrap">
+        <table class="data-table table-stack">
+          <thead><tr><th>Task</th><th>Policy</th><th>Highest tier</th><th>Quality</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for t in metrics.recent_tasks %}
+            <tr>
+              <td data-label="Task" class="max-w-[22rem]"><a href="{{ url_for('tasks.detail', task_id=t.id) }}" class="block truncate font-medium hover:text-primary">{{ t.title }}</a><span class="text-caption text-subtle">#{{ t.id }} · {{ t.intent }} · {{ t.subtask_count }} step(s)</span></td>
+              <td data-label="Policy">{{ policy_badge(t.policy) }}</td>
+              <td data-label="Highest tier">{{ tier_badge(t.max_tier) }}</td>
+              <td data-label="Quality" class="font-mono">{{ '%.2f'|format(t.quality) if t.quality is not none else '-' }}</td>
+              <td data-label="Status">{{ status_badge(t.status) }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div data-reveal-scroll>
+      <h2 class="section-title mb-3">Activity</h2>
+      <div class="card p-2">
+        {% if metrics.activity %}
+        <ol class="relative">
+          {% for a in metrics.activity %}
+          <li class="flex gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2/60">
+            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {{ {'task': 'bg-primary', 'dataset': 'bg-t1', 'experiment': 'bg-t2', 'approval': 'bg-warning', 'settings': 'bg-t3'}.get(a.kind, 'bg-subtle') }}"></span>
+            <div class="min-w-0">
+              {% if a.link %}<a href="{{ a.link }}" class="text-label hover:text-primary">{{ a.message }}</a>{% else %}<p class="text-label">{{ a.message }}</p>{% endif %}
+              <p class="text-caption text-subtle">{{ a.user }} · <time datetime="{{ a.created_at }}" data-relative>{{ a.created_at[:16]|replace('T', ' ') }}</time></p>
+            </div>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}<p class="p-4 text-label text-muted">No activity yet.</p>{% endif %}
+      </div>
+    </div>
+  </section>
+{% endif %}
+<script type="application/json" id="dashboard-data">{{ metrics|tojson }}</script>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/dashboard.js') }}"></script>{% endblock %}

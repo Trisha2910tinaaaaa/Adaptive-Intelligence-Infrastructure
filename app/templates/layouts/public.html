@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+{% block body %}
+<header class="fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-300" data-public-nav>
+  <div class="container-app flex h-16 items-center gap-6">
+    <a href="{{ url_for('main.landing') }}" class="flex items-center gap-2.5" aria-label="AII home">
+      <img src="{{ asset('images/logo.svg') }}" alt="" class="h-8 w-8">
+      <span class="text-label font-semibold tracking-tight">Adaptive Intelligence</span>
+    </a>
+    <nav class="ml-6 hidden items-center gap-1 md:flex" aria-label="Primary">
+      <a href="{{ url_for('main.landing') }}#ladder" class="btn btn-ghost btn-sm">The ladder</a>
+      <a href="{{ url_for('main.landing') }}#pipeline" class="btn btn-ghost btn-sm">Pipeline</a>
+      <a href="{{ url_for('main.landing') }}#paper" class="btn btn-ghost btn-sm">Base paper</a>
+      <a href="{{ url_for('main.architecture') }}" class="btn btn-ghost btn-sm">Architecture</a>
+    </nav>
+    <div class="ml-auto flex items-center gap-2">
+      <button class="btn btn-ghost btn-icon-only" data-theme-toggle aria-label="Toggle colour theme">
+        <span class="hidden dark:inline">{{ icon('sun') }}</span><span class="dark:hidden">{{ icon('moon') }}</span>
+      </button>
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary btn-sm">Open dashboard {{ icon('arrow-right', 'btn-icon h-3.5 w-3.5') }}</a>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-ghost btn-sm hidden sm:inline-flex">Sign in</a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Get started {{ icon('arrow-right', 'btn-icon h-3.5 w-3.5') }}</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+<main id="main" data-page="{% block page_id %}{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+<footer class="border-t border-line">
+  <div class="container-app py-12">
+    <div class="flex items-center gap-2.5"><img src="{{ asset('images/logo.svg') }}" alt="" class="h-7 w-7"><span class="text-label font-semibold">Adaptive Intelligence Infrastructure</span></div>
+    <p class="mt-3 max-w-xs text-caption text-muted">A resource-aware, domain-agnostic framework for task orchestration, model routing and AI evaluation.</p>
+  </div>
+</footer>
+{% endblock %}

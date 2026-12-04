@@ -1,0 +1,207 @@
+{% extends "layouts/public.html" %}
+{% from "components/icons.html" import icon %}
+{% block title %}Use the right intelligence for every task{% endblock %}
+{% block page_id %}landing{% endblock %}
+{% block content %}
+
+{# ============================== HERO ============================== #}
+<section class="relative isolate flex min-h-[100svh] items-center overflow-hidden pt-16">
+  <div class="grid-bg pointer-events-none absolute inset-0 -z-20"></div>
+  <canvas id="hero-canvas" class="absolute inset-0 -z-10 h-full w-full" aria-hidden="true"></canvas>
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-bg to-transparent"></div>
+  <div class="container-app py-20">
+    <div class="max-w-3xl">
+      <h1 class="text-display font-semibold" data-split>
+        Use the right intelligence <span class="font-display font-normal italic text-gradient">for every task.</span>
+      </h1>
+      <p data-reveal class="mt-6 max-w-2xl text-[1.0625rem] leading-relaxed text-muted">
+        Adaptive Intelligence Infrastructure breaks a task into steps and sends each step to the cheapest method that can
+        solve it: a deterministic tool, classical ML, a small model or, only when needed, an LLM. Every result is then
+        evaluated, and the evaluation feeds back into future routing.
+      </p>
+      <div data-reveal class="mt-9 flex flex-wrap items-center gap-3">
+        <a href="{{ url_for('tasks.console') if current_user.is_authenticated else url_for('auth.register') }}" class="btn btn-primary btn-lg" data-magnetic="0.2">
+          {{ 'Open the console' if current_user.is_authenticated else 'Get started' }} {{ icon('arrow-right', 'btn-icon h-4 w-4') }}
+        </a>
+        <a href="{{ url_for('main.architecture') }}" class="btn btn-secondary btn-lg">Explore the architecture</a>
+      </div>
+      <dl data-reveal class="mt-14 grid max-w-xl grid-cols-3 gap-6 border-t border-line pt-6">
+        <div><dt class="kpi-label">Execution tiers</dt><dd class="kpi-value mt-2" data-count="4">4</dd></div>
+        <div><dt class="kpi-label">Registered capabilities</dt><dd class="kpi-value mt-2" data-count="{{ capability_count }}">{{ capability_count }}</dd></div>
+        <div><dt class="kpi-label">Routing policies compared</dt><dd class="kpi-value mt-2" data-count="3">3</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+{# ============================== PROBLEM ============================== #}
+<section id="problem" class="border-t border-line py-24 sm:py-32">
+  <div class="container-app grid gap-12 lg:grid-cols-[1fr_1.2fr]">
+    <div data-reveal-scroll>
+      <p class="eyebrow">The problem</p>
+      <h2 class="mt-3 text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">One model for everything is <span class="font-display font-normal italic">expensive by default.</span></h2>
+      <p class="mt-5 max-w-md text-muted">Most AI apps send every request to a large model, even a simple calculation, a database lookup or a quick prediction that a cheaper method would handle more reliably.</p>
+    </div>
+    <ul class="grid gap-3 sm:grid-cols-2">
+      {% for ic, title, text in [
+        ('coin', 'Wasted inference cost', 'Token-priced LLM calls for work that a deterministic tool solves exactly and at no API cost.'),
+        ('clock', 'Avoidable latency', 'Network round-trips to a large model where a local method answers in milliseconds.'),
+        ('branch', 'Unchecked agent loops', 'Workflows that make unnecessary model calls, retries and tool calls with no cost awareness.'),
+        ('gauge', 'No workflow-level evaluation', 'Quality alone is reported, while reliability, safety, latency and cost are not measured together.')] %}
+      <li class="card card-pad card-hover spotlight" data-reveal-scroll>
+        <div class="grid h-9 w-9 place-items-center rounded-xl border border-line bg-surface-2 text-muted">{{ icon(ic) }}</div>
+        <h3 class="mt-4 text-h3">{{ title }}</h3>
+        <p class="mt-1.5 text-label text-muted">{{ text }}</p>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+{# ============================== LADDER ============================== #}
+<section id="ladder" class="border-t border-line py-24 sm:py-32">
+  <div class="container-app">
+    <div class="max-w-2xl" data-reveal-scroll>
+      <p class="eyebrow">The escalation ladder</p>
+      <h2 class="mt-3 text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">Deterministic first. <span class="font-display font-normal italic">Escalate only on low confidence.</span></h2>
+      <p class="mt-5 text-muted">The LLM is one resource among many. Every capability below is implemented and registered in this installation.</p>
+    </div>
+    <div class="mt-14 tier-bar h-px w-full opacity-60" data-ladder-line></div>
+    <div class="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-ladder>
+      {% set tier_copy = {0: 'Exact, free, sub-millisecond.', 1: 'Learned from your data, measured by CV.', 2: 'Local lightweight NLP on CPU.', 3: 'Most capable, most expensive.'} %}
+      {% for tier, caps in tiers.items() %}
+      <article class="card card-pad spotlight relative overflow-hidden" data-ladder-step>
+        <div class="absolute inset-x-0 top-0 h-1 bg-t{{ tier }}"></div>
+        <div class="flex items-center justify-between">
+          <span class="font-mono text-caption text-subtle">TIER {{ tier }}</span>
+          <span class="badge badge-t{{ tier }}">{{ tier|tier_name }}</span>
+        </div>
+        <p class="mt-4 text-label text-muted">{{ tier_copy[tier] }}</p>
+        <ul class="mt-5 space-y-2.5">
+          {% for c in caps %}
+          <li class="flex items-start gap-2 text-label"><span class="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-t{{ tier }}"></span>{{ c.name }}</li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ============================== PIPELINE ============================== #}
+<section id="pipeline" class="border-t border-line py-24 sm:py-32">
+  <div class="container-app grid gap-12 lg:grid-cols-[0.9fr_1.1fr]">
+    <div class="lg:sticky lg:top-28 lg:self-start" data-reveal-scroll>
+      <p class="eyebrow">Closed-loop pipeline</p>
+      <h2 class="mt-3 text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">Analyse. Orchestrate. Route. <span class="font-display font-normal italic">Evaluate. Learn.</span></h2>
+      <p class="mt-5 max-w-md text-muted">The three components from the project proposal, the Universal Orchestrator, the Intelligent Efficiency Router and the Universal AI Evaluator, work together in one feedback loop.</p>
+      <pre class="code-block mt-8 text-[0.75rem]"><span class="text-subtle"># router utility, per candidate method c</span>
+E[q]    = match(c) · (1 − w<sub>h</sub> + w<sub>h</sub> · history(c))
+utility = w<sub>q</sub>·E[q] − w<sub>c</sub>·cost − w<sub>l</sub>·latency − w<sub>t</sub>·tier/3</pre>
+    </div>
+    <ol class="relative space-y-4 pl-8" data-pipeline>
+      <span class="absolute left-[11px] top-2 bottom-2 w-px bg-line" aria-hidden="true"></span>
+      <span class="absolute left-[11px] top-2 bottom-2 w-px origin-top bg-primary" data-pipeline-progress aria-hidden="true"></span>
+      {% for title, text, tag in [
+        ('Task analysis', 'Intent via a TF-IDF + logistic-regression classifier, domain via plugin vocabularies, and a complexity score.', 'Analyzer'),
+        ('Decomposition', 'The request becomes a dependency-aware DAG; independent subtasks run in parallel.', 'Orchestrator'),
+        ('Efficiency routing', 'Each candidate is scored on match, history, cost, latency and tier, and the highest utility wins.', 'Router'),
+        ('Execution', 'Confidence-based escalation, retries, fallbacks and a human-approval gate for personal data.', 'Executor'),
+        ('Evaluation', 'Quality, repeat-run reliability, perturbation robustness, safety, latency, cost and resources.', 'Evaluator'),
+        ('Pass? Re-route', 'Terminal steps below the pass threshold are re-routed to untried stronger methods.', 'Evaluator'),
+        ('Feedback store', 'Success rates per capability and intent update the router\'s history term.', 'Feedback')] %}
+      <li class="card card-pad relative" data-pipeline-step>
+        <span class="absolute -left-8 top-6 grid h-6 w-6 place-items-center rounded-full border border-line bg-surface font-mono text-[0.625rem] text-muted" data-pipeline-dot>{{ loop.index }}</span>
+        <div class="flex items-center justify-between gap-3"><h3 class="text-h3">{{ title }}</h3><span class="badge badge-neutral">{{ tag }}</span></div>
+        <p class="mt-1.5 text-label text-muted">{{ text }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+{# ============================== BASE PAPER ============================== #}
+<section id="paper" class="border-t border-line py-24 sm:py-32">
+  <div class="container-app">
+    <div class="grid gap-12 lg:grid-cols-2">
+      <div data-reveal-scroll>
+        <p class="eyebrow">Built on the base paper</p>
+        <h2 class="mt-3 text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">Prompt optimisation as <span class="font-display font-normal italic">middleware before the LLM.</span></h2>
+        <p class="mt-5 text-muted">Chirasani et al., <em>"Prompt Optimization Using Instruction-Tuned Small Language Models for Cost-Efficient LLM Deployment"</em> (ETAACT 2026), rewrite verbose prompts into concise, action-verb directives that keep the intent. AII uses this as its small-model tier and applies it to every LLM call.</p>
+        <dl class="mt-8 grid grid-cols-3 gap-4">
+          <div class="panel p-4"><dt class="kpi-label">Avg. token reduction</dt><dd class="kpi-value mt-2 text-t0">44.9%</dd></div>
+          <div class="panel p-4"><dt class="kpi-label">BERTScore F1</dt><dd class="kpi-value mt-2 text-t1">0.9337</dd></div>
+          <div class="panel p-4"><dt class="kpi-label">Response consistency</dt><dd class="kpi-value mt-2 text-t2">77%</dd></div>
+        </dl>
+        <p class="mt-3 text-caption text-subtle">Figures as reported in the base paper (fine-tuned Flan-T5-base, PromptRewrite-1200). This installation measures its own results in the Prompt Optimizer lab.</p>
+      </div>
+      <div class="card overflow-hidden" data-reveal-scroll>
+        <div class="flex items-center justify-between border-b border-line px-5 py-3">
+          <span class="font-mono text-caption text-subtle">LIVE · computed by this installation</span>
+          <span class="badge badge-t2">{{ example.method }}</span>
+        </div>
+        <div class="space-y-5 p-5 sm:p-6">
+          <div>
+            <p class="eyebrow mb-2">Verbose prompt · {{ example.original_tokens }} tokens</p>
+            <p class="text-label leading-relaxed text-muted">{{ example.original }}</p>
+          </div>
+          <div class="flex items-center gap-3 text-subtle"><span class="h-px flex-1 bg-line"></span>{{ icon('zap', 'h-4 w-4 text-t2') }}<span class="h-px flex-1 bg-line"></span></div>
+          <div>
+            <p class="eyebrow mb-2">Optimised directive · {{ example.optimized_tokens }} tokens</p>
+            <p class="text-body font-medium leading-relaxed">{{ example.optimized }}</p>
+          </div>
+          {% set trr = ((example.original_tokens - example.optimized_tokens) / example.original_tokens * 100) if example.original_tokens else 0 %}
+          <div class="flex items-center justify-between rounded-xl border border-line bg-surface-2/60 px-4 py-3">
+            <span class="text-label text-muted">Token reduction rate (Eq. 2)</span>
+            <span class="font-mono text-label text-t0">{{ '%.1f'|format(trr) }}%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ============================== EVALUATION ============================== #}
+<section class="border-t border-line py-24 sm:py-32">
+  <div class="container-app">
+    <div class="max-w-2xl" data-reveal-scroll>
+      <p class="eyebrow">Universal AI Evaluator</p>
+      <h2 class="mt-3 text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.5rem]">Measured, <span class="font-display font-normal italic">not claimed.</span></h2>
+      <p class="mt-5 text-muted">Every run is scored on seven dimensions. Experiments compare Baseline A (always-LLM), Baseline B (fixed rules) and the adaptive system with ablations.</p>
+    </div>
+    <div class="mt-12 grid gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+      {% for ic, title, text in [
+        ('target', 'Quality', 'Confidence × validity per step, plus correctness against references.'),
+        ('refresh', 'Reliability', 'Repeat-run consistency of the chosen method.'),
+        ('activity', 'Robustness', 'Routing and output stability under input perturbations.'),
+        ('shield', 'Safety', 'PII leakage, prompt injection and blocked terms.'),
+        ('clock', 'Latency', 'Wall-clock and CPU time per step and per task.'),
+        ('coin', 'Cost', 'Token-priced LLM spend from reported API usage.'),
+        ('cpu', 'Resources', 'Process memory growth and CPU time.'),
+        ('flask', 'Experiments', 'Baselines, ablations and exportable reports.')] %}
+      <div class="bg-surface p-6 transition-colors duration-300 hover:bg-surface-2" data-reveal-scroll>
+        <div class="text-primary">{{ icon(ic, 'h-5 w-5') }}</div>
+        <h3 class="mt-4 text-h3">{{ title }}</h3>
+        <p class="mt-1 text-label text-muted">{{ text }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ============================== CTA ============================== #}
+<section class="border-t border-line py-24 sm:py-32">
+  <div class="container-app">
+    <div class="card relative overflow-hidden px-6 py-16 text-center sm:px-16" data-reveal-scroll>
+      <div class="tier-bar absolute inset-x-0 top-0 h-1"></div>
+      <h2 class="mx-auto max-w-2xl text-[2rem] font-semibold leading-tight tracking-tight sm:text-[2.75rem]">Route your first task in <span class="font-display font-normal italic">under a second.</span></h2>
+      <p class="mx-auto mt-4 max-w-lg text-muted">Try "Convert 5 km to miles, then calculate 18% of 2400", or upload a CSV and ask why a metric changed.</p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <a href="{{ url_for('tasks.console') if current_user.is_authenticated else url_for('auth.register') }}" class="btn btn-primary btn-lg" data-magnetic="0.2">Start now {{ icon('arrow-right', 'btn-icon h-4 w-4') }}</a>
+        <a href="{{ url_for('main.architecture') }}" class="btn btn-secondary btn-lg">Read how it works</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block page_scripts %}<script type="module" src="{{ asset('js/pages/landing.js') }}"></script>{% endblock %}

@@ -1,0 +1,66 @@
+{% from "components/icons.html" import icon %}
+
+{% macro tier_badge(tier, label=None) -%}
+{% if tier is none %}<span class="badge badge-neutral">-</span>
+{% else %}<span class="badge badge-t{{ tier }}"><span class="dot"></span>{{ label or (tier|tier_name) }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+{% set map = {'completed': 'success', 'failed': 'danger', 'running': 'primary', 'pending': 'neutral',
+              'awaiting_approval': 'warning', 'skipped': 'neutral', 'approved': 'success', 'rejected': 'danger',
+              'draft': 'neutral', 'interrupted': 'danger'} %}
+<span class="badge badge-{{ map.get(status, 'neutral') }}">
+  <span class="dot {{ 'dot-pulse' if status in ('running', 'awaiting_approval', 'pending') }}"></span>{{ status|replace('_', ' ')|capitalize }}
+</span>
+{%- endmacro %}
+
+{% macro policy_badge(policy) -%}
+{% set labels = {'adaptive': 'Adaptive', 'fixed': 'Fixed rules', 'always_llm': 'Always LLM'} %}
+<span class="badge {{ 'badge-primary' if policy == 'adaptive' else 'badge-neutral' }}">{{ labels.get(policy, policy) }}</span>
+{%- endmacro %}
+
+{% macro empty_state(icon_name, title, text, action_url=None, action_label=None) -%}
+<div class="empty-state" data-reveal>
+  <div class="empty-icon">{{ icon(icon_name, 'h-5 w-5') }}</div>
+  <h3 class="text-h3">{{ title }}</h3>
+  <p class="mt-1 max-w-sm text-label text-muted">{{ text }}</p>
+  {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary mt-5">{{ action_label }} {{ icon('arrow-right', 'btn-icon h-4 w-4') }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro page_header(title, subtitle=None, eyebrow=None) -%}
+<header class="page-header" data-reveal>
+  <div>
+    {% if eyebrow %}<p class="eyebrow mb-2">{{ eyebrow }}</p>{% endif %}
+    <h1 class="page-title">{{ title }}</h1>
+    {% if subtitle %}<p class="page-subtitle">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="flex flex-wrap items-center gap-2">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+{% macro field_error(name) -%}<p class="field-error" data-error-for="{{ name }}" role="alert"></p>{%- endmacro %}
+
+{% macro meter(value, tone='primary') -%}
+<div class="meter" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="{{ value or 0 }}">
+  <span class="bg-{{ tone }}" style="transform: scaleX({{ [[value or 0, 0]|max, 1]|min }})"></span>
+</div>
+{%- endmacro %}
+
+{% macro pagination_nav(p, endpoint, args) -%}
+{% if p.pages > 1 %}
+<nav class="mt-6 flex items-center justify-between gap-4" aria-label="Pagination">
+  <p class="text-caption text-subtle">Page {{ p.page }} of {{ p.pages }} · {{ p.total }} results</p>
+  <div class="pagination">
+    {% set base = args.to_dict() if args else {} %}
+    {% set _ = base.pop('page', None) %}
+    <a class="page-btn" href="{{ url_for(endpoint, page=p.prev_num, **base) if p.has_prev else '#' }}" aria-disabled="{{ 'false' if p.has_prev else 'true' }}" aria-label="Previous page">{{ icon('arrow-left') }}</a>
+    {% for n in p.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=1) %}
+      {% if n %}<a class="page-btn" href="{{ url_for(endpoint, page=n, **base) }}" {% if n == p.page %}aria-current="page"{% endif %}>{{ n }}</a>
+      {% else %}<span class="px-1 text-subtle">…</span>{% endif %}
+    {% endfor %}
+    <a class="page-btn" href="{{ url_for(endpoint, page=p.next_num, **base) if p.has_next else '#' }}" aria-disabled="{{ 'false' if p.has_next else 'true' }}" aria-label="Next page">{{ icon('chevron-right') }}</a>
+  </div>
+</nav>
+{% endif %}
+{%- endmacro %}
